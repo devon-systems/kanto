@@ -297,6 +297,30 @@ request.
 This precedence describes the OpenAI-compatible connection, not native
 Ollama's `think` parameter.
 
+### Cap Halogen thinking
+
+The saved WebUI model `Qwen3.8-Flash-Next-Halogen` sets the custom parameter
+`max_thinking_tokens` to `4096`. The value is stored in the WebUI database, not
+in this repository. To view or change it, open **Workspace → Models → Edit
+Model → Advanced Parameters → Custom Parameters**.
+
+Without a thinking budget, Halogen closes the think block only when 15% of
+`max_tokens` remains. Albedo's compaction merges request 16,000 output tokens,
+so they reasoned for about 13,600 tokens, hit the limit before finishing the
+summary, and were discarded. Set the cap in WebUI because Lemonade starts the
+Halogen container with a fixed set of `HALOGEN_*` variables, so host
+configuration cannot set `HALOGEN_MAX_THINKING_TOKENS`.
+
+The cap applies to every WebUI request that omits a thinking budget, including
+chats. A request's own `max_thinking_tokens`, or one of its
+[aliases](https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/FLAGS.md),
+takes precedence. Requests sent directly to Lemonade on port 13305 are not
+capped.
+
+When the cap ends a reply's reasoning, the response reports
+`"reasoning_closed_by": "max_thinking_tokens"` in
+`usage.completion_tokens_details`.
+
 ## Run code with Open Terminal
 
 Enable Terminal in WebUI and select **Kanto workspace** for server-side code
