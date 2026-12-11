@@ -8,6 +8,10 @@ jobs:
   build:
     name: Build ${{ matrix.host }}
     runs-on: ubuntu-latest
+    # Setup is a few minutes and a cached vermilion build finishes in about
+    # twenty. Anything still running at 90 minutes is compiling an uncached
+    # ROCm closure, which cannot finish on a hosted runner.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -27,10 +31,35 @@ jobs:
         with:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           name: alyraffauf
+      # aotriton for every ROCm GPU architecture takes about 5.5 hours on a
+      # Hydra big-parallel machine. nixos-unstable's 0.13b output is not on
+      # cache.nixos.org (Hydra killed the previous generation at its log
+      # limit), and nix prints only "building …" unless --print-build-logs is
+      # set, so the job looks idle until GitHub cancels it at 6 hours.
+      # rocm-merged, torch, and comfyui all wait on that derivation.
       - name: Build NixOS host
-        run: >-
-          nix build --accept-flake-config --print-out-paths
-          .#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          plan=$(mktemp)
+          nix build --accept-flake-config --dry-run \
+            ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel" \
+            >"$plan" 2>&1 || {
+              cat "$plan"
+              exit 1
+            }
+          built=$(mktemp)
+          sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$plan" | awk '
+            /this derivation will be built:/ || /these [0-9]+ derivations will be built:/ { capture = 1; next }
+            /this path will be fetched/ || /these [0-9]+ paths will be fetched/ { capture = 0 }
+            capture { print }
+          ' >"$built"
+          if grep -E '/nix/store/[a-z0-9]+-(aotriton|rocm-merged|python3(\.[0-9]+)?-torch-[0-9])' "$built"; then
+            echo "::error title=ROCm stack is not in the binary cache::This nixpkgs pin would compile aotriton, rocm-merged, or torch on the runner. Those outputs have to come from cache.nixos.org or alyraffauf.cachix.org. Hydra needs about 5.5 hours for aotriton-0.13b on a big-parallel builder, and rocm-merged, torch, and comfyui do not start until it finishes."
+            exit 1
+          fi
+          nix build --accept-flake-config --print-build-logs --print-out-paths \
+            ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel"
 name: build-nixos
 "on":
   pull_request:
