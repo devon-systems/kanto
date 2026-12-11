@@ -9,7 +9,7 @@ _: {
     morganKeyFiles = lib.pipe (builtins.readDir keysDirectory) [
       builtins.attrNames
       (lib.filter (file: lib.hasPrefix "morgan_" file && lib.hasSuffix ".pub" file))
-      (lib.map (file: "${keysDirectory}/${file}"))
+      (lib.map (file: self.lib.repoFile "keys/${file}"))
     ];
   in {
     programs.fish.enable = true;
