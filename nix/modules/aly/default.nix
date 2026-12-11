@@ -10,7 +10,7 @@ _: {
     alyKeyFiles = lib.pipe (builtins.readDir keysDirectory) [
       builtins.attrNames
       (lib.filter (file: lib.hasPrefix "aly_" file && lib.hasSuffix ".pub" file))
-      (lib.map (file: "${keysDirectory}/${file}"))
+      (lib.map (file: self.lib.repoFile "keys/${file}"))
     ];
   in {
     nix.settings.trusted-users = lib.mkAfter ["aly"];
@@ -18,7 +18,7 @@ _: {
 
     sops.secrets.aly-password = {
       neededForUsers = true;
-      sopsFile = self + "/secrets/aly-password.yaml";
+      sopsFile = self.lib.repoFile "secrets/aly-password.yaml";
     };
 
     users.groups.aly = {};

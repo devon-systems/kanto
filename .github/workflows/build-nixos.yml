@@ -1,25 +1,72 @@
----
+name: build-nixos
+
+"on":
+  pull_request:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - "**/*.md"
+      - _img/**
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even when outputs are cached
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
 concurrency:
   cancel-in-progress: true
   group: ${{ github.workflow }}-${{ github.ref }}
+
 env:
-  NIX_CONFIG: "access-tokens = github.com=${{ github.token }}"
+  NIX_CONFIG: |
+    access-tokens = github.com=${{ github.token }}
+    accept-flake-config = true
+
 jobs:
-  build:
-    name: Build ${{ matrix.host }}
+  plan:
+    name: Plan NixOS builds
     runs-on: ubuntu-latest
-    # Setup is a few minutes and a cached vermilion build finishes in about
-    # twenty. Anything still running at 90 minutes is compiling an uncached
+    outputs:
+      vermilion: ${{ steps.plan.outputs.vermilion }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Select uncached NixOS builds
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$FORCE" == "true" ]]; then
+            args+=(--force)
+          elif [[ -n "$BASE_SHA" ]] && git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+            args+=(--base "$BASE_SHA" --workflow .github/workflows/build-nixos.yml)
+          fi
+          python3 scripts/ci-plan.py nixos "${args[@]}" \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+  build-vermilion:
+    name: Build vermilion
+    needs: plan
+    if: needs.plan.outputs.vermilion == 'true'
+    runs-on: ubuntu-latest
+    # Setup is under a minute and a cached vermilion build finishes in a few
+    # minutes. Anything still running at 90 minutes is compiling an uncached
     # ROCm closure, which cannot finish on a hosted runner.
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        host:
-          - vermilion
     steps:
-      - name: Free Disk Space
-        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,8 +90,8 @@ jobs:
         run: |
           set -euo pipefail
           plan=$(mktemp)
-          nix build --accept-flake-config --dry-run \
-            ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel" \
+          nix build --no-update-lock-file --dry-run \
+            .#nixosConfigurations.vermilion.config.system.build.toplevel \
             >"$plan" 2>&1 || {
               cat "$plan"
               exit 1
@@ -59,15 +106,5 @@ jobs:
             echo "::error title=ROCm stack is not in the binary cache::This nixpkgs pin would compile aotriton, rocm-merged, or torch on the runner. Those outputs have to come from cache.nixos.org or alyraffauf.cachix.org. Hydra needs about 5.5 hours for aotriton-0.13b on a big-parallel builder, and rocm-merged, torch, and comfyui do not start until it finishes."
             exit 1
           fi
-          nix build --accept-flake-config --print-build-logs --print-out-paths \
-            ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel"
-name: build-nixos
-"on":
-  pull_request:
-  push:
-    branches:
-      - master
-    paths-ignore:
-      - "**/*.md"
-      - _img/**
-  workflow_dispatch: {}
+          nix build --no-update-lock-file --print-build-logs --print-out-paths \
+            .#nixosConfigurations.vermilion.config.system.build.toplevel
