@@ -172,11 +172,11 @@
         "uv2nix": "uv2nix_2"
       },
       "locked": {
-        "lastModified": 1797142772,
-        "narHash": "sha256-Ofk2sZxzAonjmjGMfM5zoXtybIEd7hWWjlTk2pIefAg=",
+        "lastModified": 1797181579,
+        "narHash": "sha256-ocXFR3QElV0W8zdRQZBT2aFLgZ90ryzxcFTNKaDzkZY=",
         "owner": "devon-systems",
         "repo": "dvnpkgs",
-        "rev": "aed13b31dc332e386c2ec1f184d6c53097e134a5",
+        "rev": "f8c267257906655c20e90df573d1388d2ec138c3",
         "type": "github"
       },
       "original": {
@@ -520,11 +520,11 @@
         "nixpkgs": "nixpkgs_5"
       },
       "locked": {
-        "lastModified": 1797098738,
-        "narHash": "sha256-p6WGgwV0y+l6yrRAJ56d/sxPGt8tddFw1YuMhCRukjM=",
+        "lastModified": 1797183705,
+        "narHash": "sha256-O7pRJlsTzOI7j8WHDn5MCBnQHjhAtcNdzjQ58A+DZtY=",
         "owner": "noamsto",
         "repo": "nix-amd-ai",
-        "rev": "bd1d369df0a3f113e7f8128ea4bcbd42b91b2dfa",
+        "rev": "14265117e2dac833a001059637c0b3c8112bba0a",
         "type": "github"
       },
       "original": {
@@ -562,11 +562,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796728926,
-        "narHash": "sha256-0prVQM1fEStnxrBCAERG3LbcqnL9bqAspq660bJvx48=",
+        "lastModified": 1797158828,
+        "narHash": "sha256-MVKRJsPiwjAXprNHn/MHleSATdbkmkUeQCW67++La0o=",
         "owner": "BirdeeHub",
         "repo": "nix-wrapper-modules",
-        "rev": "04fdf55b4aaadff729e506ad4ead2809afb6ab96",
+        "rev": "f710da5548a219386a512e2ac041beff943da1ae",
         "type": "github"
       },
       "original": {
