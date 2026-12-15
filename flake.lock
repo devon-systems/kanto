@@ -52,11 +52,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797112065,
-        "narHash": "sha256-l2NbgF5VxHryEHxiFnMoALTAGDFOSx+ouvGE7ylSxwY=",
+        "lastModified": 1797279539,
+        "narHash": "sha256-DOmzmHj6V/O0x0HmZuj5kEEv/HnbnLRN3LtL3DusUy8=",
         "owner": "nlewo",
         "repo": "comin",
-        "rev": "797c5cebe5022183adc3a2c2e61a3ebb4db01387",
+        "rev": "25aac6411969cb46a5d531011b4d9c0cf6a6f2f4",
         "type": "github"
       },
       "original": {
@@ -145,11 +145,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796912355,
-        "narHash": "sha256-wqU68YYaaIq4x24qBe3IrlnOwxrB5DPYrHY2gbDIcWs=",
+        "lastModified": 1797255597,
+        "narHash": "sha256-JmALrym7jFLg1smW4prFfy1QQRjbe61HKHvqlVOuNlk=",
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "e1bafa5eb173b5449fd61e5cb39ec175418fb15e",
+        "rev": "6a4d8dfe4ae5803b9a16c7312cd37376afe2cdcb",
         "type": "github"
       },
       "original": {
@@ -172,11 +172,11 @@
         "uv2nix": "uv2nix_2"
       },
       "locked": {
-        "lastModified": 1797181579,
-        "narHash": "sha256-ocXFR3QElV0W8zdRQZBT2aFLgZ90ryzxcFTNKaDzkZY=",
+        "lastModified": 1797298298,
+        "narHash": "sha256-ILJcACiaQKM6kcGq93CrMljKhlIvd0asgWHpzp6UWTw=",
         "owner": "devon-systems",
         "repo": "dvnpkgs",
-        "rev": "f8c267257906655c20e90df573d1388d2ec138c3",
+        "rev": "e6c363ce717839cb546173544f7c25732c034bd0",
         "type": "github"
       },
       "original": {
