@@ -12,6 +12,11 @@ _: {
         RandomizedDelaySec = "3h";
       };
     };
+    telemetryBackup =
+      backupDefaults
+      // {
+        pruneOpts = ["--keep-daily 7" "--keep-weekly 4" "--keep-monthly 12"];
+      };
   in {
     services.restic.backups = {
       k3s =
@@ -49,6 +54,18 @@ _: {
             "/var/lib/comfyui/temp"
           ];
           repository = "rclone:b2:aly-backups/kanto/vermilion/comfyui";
+        };
+      loki =
+        telemetryBackup
+        // {
+          paths = ["/var/lib/loki"];
+          repository = "rclone:b2:aly-backups/kanto/vermilion/loki";
+        };
+      prometheus =
+        telemetryBackup
+        // {
+          paths = ["/var/lib/prometheus2"];
+          repository = "rclone:b2:aly-backups/kanto/vermilion/prometheus";
         };
     };
   };

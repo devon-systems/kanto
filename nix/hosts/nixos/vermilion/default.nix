@@ -3,36 +3,74 @@
   self,
   ...
 }: {
-  config = {
-    flake.nixosConfigurations.vermilion = inputs.nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
+  flake.nixosModules.vermilion = {
+    hardware.facter.reportPath = ./facter.json;
+    networking.hostName = "vermilion";
+    system.stateVersion = "26.05";
+  };
 
-      modules = [
-        inputs.determinate.nixosModules.default
-        inputs.disko.nixosModules.disko
-        inputs.sops-nix.nixosModules.sops
-        self.nixosModules.aly
-        self.nixosModules.autoUpgrade
-        self.nixosModules.backups
-        self.nixosModules.comin
-        self.nixosModules.default
-        self.nixosModules.k3s
-        self.nixosModules.lanzaboote
-        self.nixosModules.lemonade
-        self.nixosModules.morgan
-        self.nixosModules.observability
-        self.nixosModules.tailscale
-        self.nixosModules.vermilion
-        self.nixosModules.wifi
-      ];
+  flake.nixosConfigurations.vermilion = inputs.nixpkgs.lib.nixosSystem {
+    system = "x86_64-linux";
 
-      specialArgs = {inherit self;};
-    };
+    # Import order affects merged lists such as systemPackages and firewall ports.
+    modules = with self.nixosModules; [
+      inputs.determinate.nixosModules.default
+      inputs.disko.nixosModules.disko
+      nixpkgs
+      sops
+      autoUpgrade
+      comin
+      nh
+      nix
 
-    blzrd.nodes.vermilion = {
-      output = self.nixosConfigurations.vermilion.config.system.build.toplevel;
-      type = "nixos";
-      user = "root";
-    };
+      locale
+      timezone
+      immutableUsers
+      authorizedKeys
+      fish
+      aly
+      alyPackages
+      morgan
+      sudo
+      direnv
+      htop
+
+      journald
+      fstrim
+      fwupd
+      btrfsScrub
+      tuned
+      lanzaboote
+      networkmanager
+      resolved
+      sshd
+      tailscale
+      wifi
+
+      backups
+      backupMetrics
+      k3s
+      lemonade
+      strata
+      halogen
+      comfyui
+      ollama
+
+      alloy
+      observabilityCanary
+      loki
+      telemetryFirewall
+      prometheus
+      prometheusAlerts
+      workloadRules
+
+      vermilion
+    ];
+  };
+
+  blzrd.nodes.vermilion = {
+    output = self.nixosConfigurations.vermilion.config.system.build.toplevel;
+    type = "nixos";
+    user = "root";
   };
 }
