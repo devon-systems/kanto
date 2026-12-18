@@ -1,38 +1,43 @@
 {
+  features,
   inputs,
   self,
   ...
 }: {
-  config = {
-    flake.nixosConfigurations.vermilion = inputs.nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
+  flake.nixosModules.vermilion = {
+    hardware.facter.reportPath = ./facter.json;
+    networking.hostName = "vermilion";
+    system.stateVersion = "26.05";
+  };
 
-      modules = [
-        inputs.determinate.nixosModules.default
-        inputs.disko.nixosModules.disko
-        inputs.sops-nix.nixosModules.sops
-        self.nixosModules.aly
-        self.nixosModules.autoUpgrade
-        self.nixosModules.backups
-        self.nixosModules.comin
-        self.nixosModules.default
-        self.nixosModules.k3s
-        self.nixosModules.lanzaboote
-        self.nixosModules.lemonade
+  flake.nixosConfigurations.vermilion = inputs.nixpkgs.lib.nixosSystem {
+    system = "x86_64-linux";
+
+    modules =
+      features.nixos
+      ++ [
         self.nixosModules.morgan
-        self.nixosModules.observability
-        self.nixosModules.tailscale
-        self.nixosModules.vermilion
         self.nixosModules.wifi
+        self.nixosModules.backups
+        self.nixosModules.backupMetrics
+        self.nixosModules.k3s
+        self.nixosModules.lemonade
+        self.nixosModules.strata
+        self.nixosModules.podman
+        self.nixosModules.halogen
+        self.nixosModules.comfyui
+        self.nixosModules.ollama
+
+        self.nixosModules.alloy
+        self.nixosModules.observabilityCanary
+
+        self.nixosModules.vermilion
       ];
+  };
 
-      specialArgs = {inherit self;};
-    };
-
-    blzrd.nodes.vermilion = {
-      output = self.nixosConfigurations.vermilion.config.system.build.toplevel;
-      type = "nixos";
-      user = "root";
-    };
+  blzrd.nodes.vermilion = {
+    output = self.nixosConfigurations.vermilion.config.system.build.toplevel;
+    type = "nixos";
+    user = "root";
   };
 }

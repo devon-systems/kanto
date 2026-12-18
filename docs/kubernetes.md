@@ -144,9 +144,11 @@ Validate changes with `just check-k8s`.
 
 ### Add a host
 
-Add NixOS hosts under `nix/hosts/nixos/<host>/` and compose the needed feature
-modules in their `default.nix`, following Vermilion and the other clusters. Add
-host keys, rekey secrets, and register the host with `blzrd`.
+Create `nix/hosts/nixos/<host>/default.nix` and combine the shared lists from
+[`features.nix`](../nix/hosts/features.nix) with the host’s selected features
+from [`nix/modules/`](../nix/modules/). Follow
+[Vermilion](../nix/hosts/nixos/vermilion/default.nix) for host settings and
+`blzrd` registration. Add host keys and rekey secrets.
 
 WebUI and the ComfyUI proxy select Vermilion and reach their host
 backends through `status.hostIP`. Local-path volumes also remain on their node.

@@ -1,5 +1,25 @@
 _: {
-  flake.nixosModules.vermilion = {
+  flake.nixosModules.vermilion = {config, ...}: let
+    localScrape = job: port: {
+      job_name = job;
+      static_configs = [
+        {
+          targets = ["127.0.0.1:${toString port}"];
+          labels = {
+            instance = config.networking.hostName;
+            host = config.networking.hostName;
+            os = "linux";
+          };
+        }
+      ];
+      relabel_configs = [
+        {
+          target_label = "cluster";
+          replacement = "kanto";
+        }
+      ];
+    };
+  in {
     services.prometheus = {
       enable = true;
       port = 3020;
@@ -9,57 +29,10 @@ _: {
         scrape_interval = "30s";
         evaluation_interval = "30s";
       };
-      scrapeConfigs = map (scrape:
-        scrape
-        // {
-          relabel_configs =
-            (scrape.relabel_configs or [])
-            ++ [
-              {
-                target_label = "cluster";
-                replacement = "kanto";
-              }
-            ];
-        }) [
-        {
-          job_name = "lemonade";
-          static_configs = [
-            {
-              targets = ["127.0.0.1:13305"];
-              labels = {
-                instance = "vermilion";
-                host = "vermilion";
-                os = "linux";
-              };
-            }
-          ];
-        }
-        {
-          job_name = "prometheus";
-          static_configs = [
-            {
-              targets = ["127.0.0.1:3020"];
-              labels = {
-                instance = "vermilion";
-                host = "vermilion";
-                os = "linux";
-              };
-            }
-          ];
-        }
-        {
-          job_name = "loki";
-          static_configs = [
-            {
-              targets = ["127.0.0.1:3030"];
-              labels = {
-                instance = "vermilion";
-                host = "vermilion";
-                os = "linux";
-              };
-            }
-          ];
-        }
+      scrapeConfigs = [
+        (localScrape "lemonade" config.hardware.amd-npu.lemonade.port)
+        (localScrape "prometheus" config.services.prometheus.port)
+        (localScrape "loki" config.services.loki.configuration.server.http_listen_port)
       ];
     };
   };

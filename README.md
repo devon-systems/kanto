@@ -35,7 +35,8 @@ See [Use Kanto models](docs/inference.md) for service access and client setup.
 ```text
 nix/
 ├── hosts/nixos/       Host configuration and hardware state
-├── modules/           Host defaults and shared features
+├── hosts/features.nix Shared NixOS feature lists
+├── modules/           One named NixOS module per feature
 ├── devShells.nix      Development tools
 └── treefmt.nix        Formatting
 k8s/                  Flux and application manifests
@@ -44,8 +45,19 @@ keys/                 Public SOPS recipients
 docs/                 Cluster operations and inference setup
 ```
 
-`flake.nix` recursively imports the Nix files under `nix/` and exposes
-`nixosConfigurations.vermilion`. Kubernetes secrets live in `k8s/secrets/`.
+[Vermilion](nix/hosts/nixos/vermilion/default.nix) combines shared features
+from [`features.nix`](nix/hosts/features.nix) with its inference and cluster modules.
+Host-specific settings for [monitoring](nix/hosts/nixos/vermilion/observability/),
+[GPU memory](nix/hosts/nixos/vermilion/hardware.nix), and
+[model selection](nix/hosts/nixos/vermilion/lemonade.nix) live alongside the host.
+List tools that only need installation in [`shellTools`](nix/modules/shell-tools.nix).
+
+Export each feature as a named NixOS module, as in [`fish.nix`](nix/modules/fish.nix).
+For a feature with supporting files, put `default.nix` and the files in one
+directory, as in [ComfyUI](nix/modules/comfyui/). Prefix Nix helpers with `_`
+so `import-tree` skips them.
+
+Kubernetes secrets live in `k8s/secrets/`.
 
 ## Development
 

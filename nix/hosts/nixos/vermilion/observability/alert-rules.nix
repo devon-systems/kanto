@@ -1,5 +1,5 @@
 _: {
-  flake.nixosModules.vermilion = let
+  flake.nixosModules.vermilion = {config, ...}: let
     alert = {
       name,
       expr,
@@ -63,7 +63,7 @@ _: {
                   duration = "1h";
                   severity = "warning";
                   summary = "Kanto reports no backup metrics";
-                  description = "No restic_backup_job_info series has arrived for an hour, so backup failures would go unnoticed. Check the backup metrics seed unit and the Alloy textfile collector on vermilion.";
+                  description = "No restic_backup_job_info series has arrived for an hour, so backup failures would go unnoticed. Check the backup metrics seed unit and the Alloy textfile collector on ${config.networking.hostName}.";
                 })
               ];
             }

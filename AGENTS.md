@@ -2,7 +2,8 @@
 
 Kanto runs shared inference and infrastructure on Vermilion. Its Nix configuration uses `flake-parts` and `import-tree`.
 
-- Hosts: `nix/hosts/nixos/<host>/`; features: `nix/modules/<feature>/`; NixOS defaults: `nix/modules/default/`
+- Select features in `nix/hosts/nixos/<host>/default.nix` or shared lists in `nix/hosts/features.nix`. Keep hardware and host settings with the host.
+- Export one named NixOS feature per `nix/modules/<feature>.nix`. Use `nix/modules/<feature>/default.nix` when a feature needs supporting files.
 - Applications: `k8s/<app>/`; Flux Kustomizations: `k8s/flux-system/`
 - Host secrets: `secrets/`; Kubernetes secrets: `k8s/secrets/`; public recipients: `keys/`
 
