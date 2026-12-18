@@ -27,6 +27,7 @@
       htop
 
       journald
+      headless
       fstrim
       fwupd
       btrfsScrub
