@@ -5,7 +5,7 @@ _: {
     pkgs,
     ...
   }: let
-    modelManifest = pkgs.writeText "comfyui-models.json" (builtins.toJSON (import ./comfyui/_models.nix));
+    modelManifest = pkgs.writeText "comfyui-models.json" (builtins.toJSON (import ./_models.nix));
     python = pkgs.python3.override {
       packageOverrides = final: prev: {
         torch = prev.torch.override {
@@ -32,7 +32,7 @@ _: {
       wants = ["network-online.target"];
       after = ["network-online.target" "comfyui.service"];
       path = [pkgs.coreutils pkgs.curl pkgs.jq];
-      script = "${pkgs.bash}/bin/bash ${./comfyui/fetch-models.sh} ${modelManifest} ${lib.escapeShellArg "${config.services.comfyui.dataDir}/models"}";
+      script = "${pkgs.bash}/bin/bash ${./fetch-models.sh} ${modelManifest} ${lib.escapeShellArg "${config.services.comfyui.dataDir}/models"}";
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -46,8 +46,8 @@ _: {
 
     systemd.services.comfyui = {
       preStart = lib.mkAfter ''
-        install -Dm644 ${./comfyui/workflows/z-image-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/z-image-turbo.json
-        install -Dm644 ${./comfyui/workflows/krea2-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/krea2-turbo.json
+        install -Dm644 ${./workflows/z-image-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/z-image-turbo.json
+        install -Dm644 ${./workflows/krea2-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/krea2-turbo.json
       '';
     };
 

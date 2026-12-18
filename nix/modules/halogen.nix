@@ -46,7 +46,6 @@ _: {
       '';
     };
   in {
-    virtualisation.podman.enable = true;
     users.users.${lemonade.user}.autoSubUidGidRange = true;
 
     hardware.amd-npu.strata.modelName = "Qwen3.8-Flash-Next-Strata-Fallback";

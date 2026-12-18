@@ -35,6 +35,7 @@ See [Use Kanto models](docs/inference.md) for service access and client setup.
 ```text
 nix/
 ├── hosts/nixos/       Host configuration and hardware state
+├── hosts/features.nix Shared NixOS and user tool lists
 ├── modules/           One named NixOS module per feature
 ├── devShells.nix      Development tools
 └── treefmt.nix        Formatting
@@ -44,11 +45,16 @@ keys/                 Public SOPS recipients
 docs/                 Cluster operations and inference setup
 ```
 
-Each file in [`nix/modules/`](nix/modules/) exports a named `nixosModules`
-feature. [Vermilion's configuration](nix/hosts/nixos/vermilion/default.nix)
-selects the features for `nixosConfigurations.vermilion`. Keep supporting
-files in a directory beside the feature, as in [ComfyUI](nix/modules/comfyui/).
-Prefix Nix helpers with `_` so `import-tree` skips them.
+[Vermilion](nix/hosts/nixos/vermilion/default.nix) combines the NixOS and
+user tool lists from [`features.nix`](nix/hosts/features.nix) with its
+inference, cluster, and monitoring modules. Keep machine settings such as
+[GPU memory](nix/hosts/nixos/vermilion/hardware.nix) and
+[model selection](nix/hosts/nixos/vermilion/lemonade.nix) with the host.
+
+Export each feature as a named NixOS module, as in [`fish.nix`](nix/modules/fish.nix).
+For a feature with supporting files, put `default.nix` and the files in one
+directory, as in [ComfyUI](nix/modules/comfyui/). Prefix Nix helpers with `_`
+so `import-tree` skips them.
 
 Kubernetes secrets live in `k8s/secrets/`.
 
