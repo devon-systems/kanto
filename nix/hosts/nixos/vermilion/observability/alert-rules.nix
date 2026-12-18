@@ -1,5 +1,5 @@
 _: {
-  flake.nixosModules.prometheusAlerts = {config, ...}: let
+  flake.nixosModules.vermilion = {config, ...}: let
     alert = {
       name,
       expr,

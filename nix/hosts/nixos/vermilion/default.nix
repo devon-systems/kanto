@@ -15,7 +15,6 @@
 
     modules =
       features.nixos
-      ++ features.alyTools
       ++ [
         self.nixosModules.morgan
         self.nixosModules.wifi
@@ -31,11 +30,6 @@
 
         self.nixosModules.alloy
         self.nixosModules.observabilityCanary
-        self.nixosModules.loki
-        self.nixosModules.telemetryFirewall
-        self.nixosModules.prometheus
-        self.nixosModules.prometheusAlerts
-        self.nixosModules.workloadRules
 
         self.nixosModules.vermilion
       ];

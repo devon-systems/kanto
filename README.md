@@ -35,7 +35,7 @@ See [Use Kanto models](docs/inference.md) for service access and client setup.
 ```text
 nix/
 ├── hosts/nixos/       Host configuration and hardware state
-├── hosts/features.nix Shared NixOS and user tool lists
+├── hosts/features.nix Shared NixOS feature lists
 ├── modules/           One named NixOS module per feature
 ├── devShells.nix      Development tools
 └── treefmt.nix        Formatting
@@ -45,11 +45,12 @@ keys/                 Public SOPS recipients
 docs/                 Cluster operations and inference setup
 ```
 
-[Vermilion](nix/hosts/nixos/vermilion/default.nix) combines the NixOS and
-user tool lists from [`features.nix`](nix/hosts/features.nix) with its
-inference, cluster, and monitoring modules. Keep machine settings such as
-[GPU memory](nix/hosts/nixos/vermilion/hardware.nix) and
-[model selection](nix/hosts/nixos/vermilion/lemonade.nix) with the host.
+[Vermilion](nix/hosts/nixos/vermilion/default.nix) combines shared features
+from [`features.nix`](nix/hosts/features.nix) with its inference and cluster modules.
+Host-specific settings for [monitoring](nix/hosts/nixos/vermilion/observability/),
+[GPU memory](nix/hosts/nixos/vermilion/hardware.nix), and
+[model selection](nix/hosts/nixos/vermilion/lemonade.nix) live alongside the host.
+List tools that only need installation in [`shellTools`](nix/modules/shell-tools.nix).
 
 Export each feature as a named NixOS module, as in [`fish.nix`](nix/modules/fish.nix).
 For a feature with supporting files, put `default.nix` and the files in one

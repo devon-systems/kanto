@@ -1,5 +1,5 @@
 _: {
-  flake.nixosModules.loki = {
+  flake.nixosModules.vermilion = {
     services.loki = {
       enable = true;
       configuration = {

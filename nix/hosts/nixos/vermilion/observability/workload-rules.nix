@@ -1,5 +1,5 @@
 _: {
-  flake.nixosModules.workloadRules = {
+  flake.nixosModules.vermilion = {
     services.prometheus.rules = [
       (builtins.toJSON {
         groups = [

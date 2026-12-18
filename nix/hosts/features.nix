@@ -21,6 +21,7 @@
       authorizedKeys
       fish
       aly
+      shellTools
       sudo
       direnv
       htop
@@ -35,23 +36,6 @@
       resolved
       sshd
       tailscale
-    ];
-
-    alyTools = with self.nixosModules; [
-      age
-      bun
-      codex
-      duf
-      dust
-      gh
-      imagemagick
-      jq
-      just
-      lazygit
-      nodejs
-      opencode
-      ripgrep
-      uv
     ];
   };
 }
