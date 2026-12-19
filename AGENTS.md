@@ -7,6 +7,8 @@ Kanto runs shared inference and infrastructure on Vermilion. Its Nix configurati
 - Applications: `k8s/<app>/`; Flux Kustomizations: `k8s/flux-system/`
 - Host secrets: `secrets/`; Kubernetes secrets: `k8s/secrets/`; public recipients: `keys/`
 
+Follow [`STYLE.md`](STYLE.md) for architecture, Nix module design, and repository style.
+
 ## Validate changes
 
 Use the pinned development shell. Before committing, run `nix fmt` and `nix flake check`. Build every affected host:
