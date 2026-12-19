@@ -73,7 +73,7 @@
       after = ["lemond.service"];
       requires = ["lemond.service"];
       wantedBy = lib.optional lemonade.autoStart "multi-user.target";
-      path = [(pkgs.lemonade.override {withDesktopApp = lemonade.desktopApp.enable;}) pkgs.curl pkgs.jq];
+      path = [(lemonade.package.override {withDesktopApp = lemonade.desktopApp.enable;}) pkgs.curl pkgs.jq];
       environment.LEMONADE_PORT = toString lemonade.port;
       serviceConfig = {
         Type = "simple";
