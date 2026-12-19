@@ -9,8 +9,10 @@ name: build-nix
       - .github/workflows/build-nix.yml
       - flake.lock
       - flake.nix
+      - keys/**
       - nix/**
       - scripts/ci-plan.py
+      - secrets/**
   workflow_dispatch:
     inputs:
       force:
@@ -29,13 +31,19 @@ env:
   NIX_CONFIG: |
     access-tokens = github.com=${{ github.token }}
     accept-flake-config = true
+    connect-timeout = 5
+    download-buffer-size = 268435456
+    fallback = true
+    http-connections = 64
+    max-substitution-jobs = 32
 
 jobs:
   plan:
-    name: Plan devShell build
+    name: Plan Nix builds
     runs-on: ubuntu-latest
     outputs:
-      default: ${{ steps.plan.outputs.default || 'false' }}
+      devshell: ${{ steps.plan.outputs.devshell || 'false' }}
+      vermilion: ${{ steps.plan.outputs.vermilion || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,13 +70,15 @@ jobs:
             flake.nix \
             flake.lock \
             nix/ \
+            secrets/ \
+            keys/ \
             scripts/ci-plan.py \
             .github/workflows/build-nix.yml)
           if [[ -n "$changed" ]]; then
             echo "eval=true" >> "$GITHUB_OUTPUT"
           else
             echo "eval=false" >> "$GITHUB_OUTPUT"
-            echo "Skipped devShell evaluation (no Nix or workflow changes)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped Nix build planning (no Nix, secret, key, or workflow changes)." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Install Nix
         if: steps.paths.outputs.eval == 'true'
@@ -84,7 +94,16 @@ jobs:
           key: nix-inputs-v2-${{ hashFiles('flake.lock') }}
           restore-keys: |
             nix-inputs-v2-
-      - name: Select uncached devShell build
+      - name: Cache Nix eval cache
+        if: steps.paths.outputs.eval == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/nix/eval-cache-v*
+          key: nix-eval-v1-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ hashFiles('flake.nix', 'nix/**') }}
+          restore-keys: |
+            nix-eval-v1-${{ runner.os }}-${{ hashFiles('flake.lock') }}-
+            nix-eval-v1-${{ runner.os }}-
+      - name: Select uncached Nix builds
         id: plan
         if: steps.paths.outputs.eval == 'true'
         env:
@@ -98,14 +117,21 @@ jobs:
           elif [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             args+=(--base "$BASE_SHA" --workflow .github/workflows/build-nix.yml)
           fi
-          python3 scripts/ci-plan.py devshell "${args[@]}" \
+          python3 scripts/ci-plan.py all "${args[@]}" \
             --github-output "$GITHUB_OUTPUT" \
             --summary "$GITHUB_STEP_SUMMARY"
 
-  build-devShell-default:
+  build-linux:
+    name: Build Linux targets
     needs: plan
-    if: needs.plan.outputs.default == 'true'
+    if: >-
+      needs.plan.outputs.vermilion == 'true' ||
+      needs.plan.outputs.devshell == 'true'
     runs-on: ubuntu-latest
+    # Setup is under a minute and a cached vermilion build finishes in a few
+    # minutes. Anything still running at 90 minutes is compiling an uncached
+    # ROCm closure, which cannot finish on a hosted runner.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,11 +150,55 @@ jobs:
           key: nix-inputs-v2-${{ hashFiles('flake.lock') }}
           restore-keys: |
             nix-inputs-v2-
+      - name: Cache Nix eval cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/nix/eval-cache-v*
+          key: nix-eval-v1-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ hashFiles('flake.nix', 'nix/**') }}
+          restore-keys: |
+            nix-eval-v1-${{ runner.os }}-${{ hashFiles('flake.lock') }}-
+            nix-eval-v1-${{ runner.os }}-
       - name: Cachix
         uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
         continue-on-error: true
         with:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           name: alyraffauf
-      - name: Build devShell default
-        run: nix build --no-update-lock-file --print-out-paths .#devShells.x86_64-linux.default
+      # aotriton for every ROCm GPU architecture takes about 5.5 hours on a
+      # Hydra big-parallel machine. nixos-unstable's 0.13b output is not on
+      # cache.nixos.org (Hydra killed the previous generation at its log
+      # limit), and nix prints only "building …" unless --print-build-logs is
+      # set, so the job looks idle until GitHub cancels it at 6 hours.
+      # rocm-merged, torch, and comfyui all wait on that derivation.
+      - name: Build selected Linux targets
+        timeout-minutes: 60
+        env:
+          BUILD_VERMILION: ${{ needs.plan.outputs.vermilion }}
+          BUILD_DEVSHELL: ${{ needs.plan.outputs.devshell }}
+        run: |
+          set -euo pipefail
+          targets=()
+          if [[ "$BUILD_VERMILION" == "true" ]]; then
+            plan=$(mktemp)
+            nix build --no-update-lock-file --dry-run \
+              .#nixosConfigurations.vermilion.config.system.build.toplevel \
+              >"$plan" 2>&1 || {
+                cat "$plan"
+                exit 1
+              }
+            built=$(mktemp)
+            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$plan" | awk '
+              /this derivation will be built:/ || /these [0-9]+ derivations will be built:/ { capture = 1; next }
+              /this path will be fetched/ || /these [0-9]+ paths will be fetched/ { capture = 0 }
+              capture { print }
+            ' >"$built"
+            if grep -E '/nix/store/[a-z0-9]+-(aotriton|rocm-merged|python3(\.[0-9]+)?-torch-[0-9])' "$built"; then
+              echo "::error title=ROCm stack is not in the binary cache::This nixpkgs pin would compile aotriton, rocm-merged, or torch on the runner. Those outputs have to come from cache.nixos.org or alyraffauf.cachix.org. Hydra needs about 5.5 hours for aotriton-0.13b on a big-parallel builder, and rocm-merged, torch, and comfyui do not start until it finishes."
+              exit 1
+            fi
+            targets+=(.#nixosConfigurations.vermilion.config.system.build.toplevel)
+          fi
+          if [[ "$BUILD_DEVSHELL" == "true" ]]; then
+            targets+=(.#devShells.x86_64-linux.default)
+          fi
+          nix build --no-update-lock-file --print-build-logs --print-out-paths "${targets[@]}"

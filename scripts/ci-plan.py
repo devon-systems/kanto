@@ -6,7 +6,8 @@ job can skip. Lookup errors count as cache misses so an outage causes extra
 builds rather than skipped ones.
 
 When a pull request edits the workflow or this planner and every target is
-cached, one target is still selected so the build job exercises its setup.
+cached, one representative target is still selected so the build job exercises
+its setup.
 """
 
 import argparse
@@ -23,7 +24,13 @@ from http import HTTPStatus
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-TargetKind = Literal["nixos", "darwin", "system-manager", "devshell"]
+TargetKind = Literal["devshell", "nixos"]
+PlanScope = Literal["all", "devshell", "nixos"]
+
+# Keep devshell first so workflow-only edits exercise CI setup without pulling
+# the full vermilion ROCm closure when all outputs are already cached.
+TARGET_KINDS: tuple[TargetKind, ...] = ("devshell", "nixos")
+PLAN_SCOPES: tuple[PlanScope, ...] = ("all", *TARGET_KINDS)
 
 CACHES = (
     "https://alyraffauf.cachix.org",
@@ -34,37 +41,27 @@ LOOKUP_WORKERS = 16
 # Cachix rejects urllib's default User-Agent.
 USER_AGENT = "devon-systems-ci-plan"
 
-EVAL_SPECS: dict[TargetKind, tuple[str, str]] = {
-    "nixos": (
-        ".#nixosConfigurations",
-        "builtins.mapAttrs (_: cfg: cfg.config.system.build.toplevel.outPath)",
-    ),
-    "darwin": (
-        ".#darwinConfigurations",
-        "builtins.mapAttrs (_: cfg: cfg.config.system.build.toplevel.outPath)",
-    ),
-    "system-manager": (
-        ".#systemConfigs",
-        "builtins.mapAttrs (_: cfg: cfg.outPath)",
-    ),
-    "devshell": (
-        ".#devShells.x86_64-linux",
-        "shells: { default = shells.default.outPath; }",
-    ),
-}
-
 
 @dataclass(frozen=True, slots=True)
 class TargetDecision:
+    kind: TargetKind
     name: str
     output_path: str
     should_build: bool
     reason: str
 
 
-def evaluate_targets(kind: TargetKind) -> dict[str, str]:
-    """Evaluate output paths for every target of the given workflow kind."""
-    installable, apply_expr = EVAL_SPECS[kind]
+def _parse_target_map(label: str, raw: object) -> dict[str, str]:
+    if not isinstance(raw, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in raw.items()
+    ):
+        raise ValueError(f"Unexpected nix eval output for {label}: {raw!r}")
+    return dict(sorted(raw.items()))
+
+
+def evaluate_targets(scope: PlanScope) -> dict[TargetKind, dict[str, str]]:
+    """Evaluate output paths for every target in the requested scope."""
+    installable = ".#lib.ciTargets" if scope == "all" else f".#lib.ciTargets.{scope}"
     result = subprocess.run(
         [
             "nix",
@@ -72,19 +69,22 @@ def evaluate_targets(kind: TargetKind) -> dict[str, str]:
             "--json",
             "--no-update-lock-file",
             installable,
-            "--apply",
-            apply_expr,
         ],
         check=True,
         stdout=subprocess.PIPE,
         text=True,
     )
     raw = json.loads(result.stdout)
-    if not isinstance(raw, dict) or not all(
-        isinstance(key, str) and isinstance(value, str) for key, value in raw.items()
-    ):
-        raise ValueError(f"Unexpected nix eval output for {kind}: {raw!r}")
-    return dict(sorted(raw.items()))
+    if scope != "all":
+        return {scope: _parse_target_map(scope, raw)}
+    if not isinstance(raw, dict):
+        raise TypeError(f"Unexpected nix eval output for all: {raw!r}")
+    grouped: dict[TargetKind, dict[str, str]] = {}
+    for kind in TARGET_KINDS:
+        if kind not in raw:
+            raise ValueError(f"Missing target group {kind!r} in ciTargets")
+        grouped[kind] = _parse_target_map(kind, raw[kind])
+    return grouped
 
 
 def find_cache(output_path: str) -> str | None:
@@ -123,39 +123,45 @@ def workflow_files_changed(base: str, workflow: str) -> bool:
 
 
 def plan_targets(
-    kind: TargetKind,
+    scope: PlanScope,
     *,
     base: str | None,
     workflow: str | None,
     force: bool,
 ) -> list[TargetDecision]:
     """Decide which targets need a build and why."""
-    targets = evaluate_targets(kind)
-    names = list(targets.keys())
-    output_paths = [targets[name] for name in names]
+    grouped = evaluate_targets(scope)
+    entries = [
+        (kind, name, output_path)
+        for kind, targets in grouped.items()
+        for name, output_path in targets.items()
+    ]
 
     if force:
         return [
             TargetDecision(
+                kind=kind,
                 name=name,
                 output_path=output_path,
                 should_build=True,
                 reason="forced",
             )
-            for name, output_path in zip(names, output_paths, strict=True)
+            for kind, name, output_path in entries
         ]
 
+    output_paths = [output_path for _, _, output_path in entries]
     with ThreadPoolExecutor(LOOKUP_WORKERS) as pool:
         hits = list(pool.map(find_cache, output_paths))
 
     decisions = [
         TargetDecision(
+            kind=kind,
             name=name,
             output_path=output_path,
             should_build=cache_host is None,
             reason="not cached" if cache_host is None else f"cached ({cache_host})",
         )
-        for name, output_path, cache_host in zip(names, output_paths, hits, strict=True)
+        for (kind, name, output_path), cache_host in zip(entries, hits, strict=True)
     ]
 
     if (
@@ -167,6 +173,7 @@ def plan_targets(
     ):
         first = decisions[0]
         decisions[0] = TargetDecision(
+            kind=first.kind,
             name=first.name,
             output_path=first.output_path,
             should_build=True,
@@ -189,14 +196,14 @@ def write_github_outputs(path: Path, decisions: list[TargetDecision]) -> None:
 def write_summary(path: Path, decisions: list[TargetDecision]) -> None:
     """Append a Markdown table of build decisions to GITHUB_STEP_SUMMARY."""
     rows = [
-        "| Target | Action | Reason | Store path |\n",
-        "| --- | --- | --- | --- |\n",
+        "| Kind | Target | Action | Reason | Store path |\n",
+        "| --- | --- | --- | --- | --- |\n",
     ]
     for decision in decisions:
         action = "build" if decision.should_build else "skip"
         store_name = PurePosixPath(decision.output_path).name
         rows.append(
-            f"| `{decision.name}` | {action} | {decision.reason} | `{store_name}` |\n"
+            f"| `{decision.kind}` | `{decision.name}` | {action} | {decision.reason} | `{store_name}` |\n"
         )
     with path.open("a", encoding="utf-8") as handle:
         handle.writelines(rows)
@@ -205,7 +212,7 @@ def write_summary(path: Path, decisions: list[TargetDecision]) -> None:
 def main() -> None:
     """Evaluate targets, check binary caches, and emit workflow outputs."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=sorted(EVAL_SPECS))
+    parser.add_argument("scope", choices=PLAN_SCOPES)
     parser.add_argument("--base", help="Base commit SHA for a pull request")
     parser.add_argument("--workflow", help="Workflow file path for CI-change detection")
     parser.add_argument(
@@ -226,7 +233,7 @@ def main() -> None:
     arguments = parser.parse_args()
 
     decisions = plan_targets(
-        arguments.kind,
+        arguments.scope,
         base=arguments.base or None,
         workflow=arguments.workflow or None,
         force=arguments.force,
@@ -238,6 +245,7 @@ def main() -> None:
 
     payload = {
         decision.name: {
+            "kind": decision.kind,
             "build": decision.should_build,
             "reason": decision.reason,
             "outPath": decision.output_path,
