@@ -1,3 +1,6 @@
 _: {
-  flake.nixosModules.fish.programs.fish.enable = true;
+  flake.nixosModules.fish = {
+    key = "kanto.nixosModules.fish";
+    programs.fish.enable = true;
+  };
 }

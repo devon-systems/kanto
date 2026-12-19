@@ -1,5 +1,7 @@
 {self, ...}: {
   flake.nixosModules.tailscale = {config, ...}: {
+    imports = [self.nixosModules.sops];
+
     sops.secrets.tailscale-auth-key.sopsFile = self.lib.repoFile "secrets/tailscale.yaml";
     services.tailscale = {
       enable = true;

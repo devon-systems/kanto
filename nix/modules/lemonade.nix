@@ -1,5 +1,6 @@
 {inputs, ...}: {
   flake.nixosModules.lemonade = {config, ...}: {
+    key = "kanto.nixosModules.lemonade";
     imports = [inputs.nix-amd-ai.nixosModules.default];
 
     nix.settings = {

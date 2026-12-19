@@ -5,6 +5,11 @@
     pkgs,
     ...
   }: {
+    imports = [
+      self.nixosModules.fish
+      self.nixosModules.sops
+    ];
+
     nix.settings.trusted-users = lib.mkAfter ["aly"];
 
     sops.secrets.aly-password = {

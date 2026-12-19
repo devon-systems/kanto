@@ -1,4 +1,4 @@
-_: {
+{self, ...}: {
   flake.nixosModules.halogen = {
     config,
     lib,
@@ -46,6 +46,11 @@ _: {
       '';
     };
   in {
+    imports = [
+      self.nixosModules.lemonade
+      self.nixosModules.podman
+    ];
+
     users.users.${lemonade.user}.autoSubUidGidRange = true;
 
     hardware.amd-npu.strata.modelName = "Qwen3.8-Flash-Next-Strata-Fallback";
