@@ -6,6 +6,11 @@ _: {
     ...
   }: let
     modelManifest = pkgs.writeText "comfyui-models.json" (builtins.toJSON (import ./_models.nix));
+    fetchModels = pkgs.writeShellApplication {
+      name = "comfyui-fetch-models";
+      runtimeInputs = [pkgs.curl pkgs.python3];
+      text = ''exec python3 ${./_fetch-models.py} "$@"'';
+    };
     python = pkgs.python3.override {
       packageOverrides = final: prev: {
         torch = prev.torch.override {
@@ -31,8 +36,6 @@ _: {
       wantedBy = ["multi-user.target"];
       wants = ["network-online.target"];
       after = ["network-online.target" "comfyui.service"];
-      path = [pkgs.coreutils pkgs.curl pkgs.jq];
-      script = "${pkgs.bash}/bin/bash ${./fetch-models.sh} ${modelManifest} ${lib.escapeShellArg "${config.services.comfyui.dataDir}/models"}";
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -41,6 +44,7 @@ _: {
         StateDirectory = "comfyui";
         StateDirectoryMode = "0700";
         TimeoutStartSec = "infinity";
+        ExecStart = "${lib.getExe fetchModels} ${modelManifest} ${lib.escapeShellArg "${config.services.comfyui.dataDir}/models"}";
       };
     };
 

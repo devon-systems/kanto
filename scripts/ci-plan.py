@@ -13,6 +13,7 @@ its setup.
 import argparse
 import http.client
 import json
+import re
 import subprocess
 import sys
 import urllib.error
@@ -35,6 +36,9 @@ PLAN_SCOPES: tuple[PlanScope, ...] = ("all", *TARGET_KINDS)
 CACHES = (
     "https://alyraffauf.cachix.org",
     "https://cache.nixos.org",
+)
+ROCM_DRV_PATTERN = re.compile(
+    r"/nix/store/[a-z0-9]+-(aotriton|rocm-merged|python3(?:\.[0-9]+)?-torch-[0-9]).*\.drv$"
 )
 LOOKUP_TIMEOUT_SECONDS = 10
 LOOKUP_WORKERS = 16
@@ -209,6 +213,57 @@ def write_summary(path: Path, decisions: list[TargetDecision]) -> None:
         handle.writelines(rows)
 
 
+def find_uncached_rocm_outputs(host: str) -> list[str]:
+    """Return any heavy ROCm outputs in host's closure missing from binary caches."""
+    drv_path = subprocess.run(
+        [
+            "nix",
+            "eval",
+            "--raw",
+            "--no-update-lock-file",
+            f".#nixosConfigurations.{host}.config.system.build.toplevel.drvPath",
+        ],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout.strip()
+    requisites = subprocess.run(
+        ["nix-store", "--query", "--requisites", drv_path],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout.splitlines()
+    matched_drvs = sorted(path for path in requisites if ROCM_DRV_PATTERN.search(path))
+    if not matched_drvs:
+        return []
+    derivations = json.loads(
+        subprocess.run(
+            ["nix", "derivation", "show", *matched_drvs],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout
+    )
+    # Newer Nix nests derivations under {"derivations": {...}}; older returns a flat map.
+    drv_map = derivations.get("derivations", derivations)
+    output_paths = sorted(
+        {
+            output["path"]
+            for drv in drv_map.values()
+            if isinstance(drv, dict)
+            for output in drv.get("outputs", {}).values()
+            if isinstance(output, dict) and isinstance(output.get("path"), str)
+        }
+    )
+    with ThreadPoolExecutor(LOOKUP_WORKERS) as pool:
+        hits = list(pool.map(find_cache, output_paths))
+    return [
+        path
+        for path, cache_host in zip(output_paths, hits, strict=True)
+        if cache_host is None
+    ]
+
+
 def main() -> None:
     """Evaluate targets, check binary caches, and emit workflow outputs."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -219,6 +274,11 @@ def main() -> None:
         "--force",
         action="store_true",
         help="Build every target regardless of cache status",
+    )
+    parser.add_argument(
+        "--require-cached-rocm",
+        action="store_true",
+        help="Fail early if vermilion is scheduled to build with uncached ROCm closures",
     )
     parser.add_argument(
         "--github-output",
@@ -253,6 +313,22 @@ def main() -> None:
         for decision in decisions
     }
     print(json.dumps(payload, indent=2))
+
+    if arguments.require_cached_rocm and any(
+        decision.name == "vermilion" and decision.should_build for decision in decisions
+    ):
+        uncached = find_uncached_rocm_outputs("vermilion")
+        if uncached:
+            listed = ", ".join(PurePosixPath(path).name for path in uncached)
+            print(
+                "::error title=ROCm stack is not in the binary cache::"
+                f"This nixpkgs pin would compile uncached ROCm outputs ({listed}) on the runner. "
+                "Those outputs have to come from cache.nixos.org or alyraffauf.cachix.org. "
+                "Hydra needs about 5.5 hours for aotriton on a big-parallel builder, and "
+                "rocm-merged, torch, and comfyui do not start until it finishes.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
 
 if __name__ == "__main__":
