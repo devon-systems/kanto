@@ -9,6 +9,7 @@ name: build-nix
       - .github/workflows/build-nix.yml
       - flake.lock
       - flake.nix
+      - scripts/ci-paths.py
       - keys/**
       - nix/**
       - scripts/ci-plan.py
@@ -57,29 +58,19 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           FORCE: ${{ inputs.force || false }}
         run: |
-          set -euo pipefail
-          if [[ "$FORCE" == "true" || "$EVENT_NAME" != "pull_request" || -z "$PR_BASE" ]]; then
-            echo "eval=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if ! git fetch --no-tags --depth=1 origin "$PR_BASE" 2>/dev/null; then
-            echo "eval=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed=$(git diff --name-only "$PR_BASE" HEAD -- \
+          python3 scripts/ci-paths.py \
+            --output-key eval \
+            --label 'Nix build planning' \
+            --skip-reason 'no Nix, secret, key, or workflow changes' \
+            -- \
             flake.nix \
             flake.lock \
             nix/ \
             secrets/ \
             keys/ \
+            scripts/ci-paths.py \
             scripts/ci-plan.py \
-            .github/workflows/build-nix.yml)
-          if [[ -n "$changed" ]]; then
-            echo "eval=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "eval=false" >> "$GITHUB_OUTPUT"
-            echo "Skipped Nix build planning (no Nix, secret, key, or workflow changes)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+            .github/workflows/build-nix.yml
       - name: Install Nix
         if: steps.paths.outputs.eval == 'true'
         uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
@@ -118,6 +109,7 @@ jobs:
             args+=(--base "$BASE_SHA" --workflow .github/workflows/build-nix.yml)
           fi
           python3 scripts/ci-plan.py all "${args[@]}" \
+            --require-cached-rocm \
             --github-output "$GITHUB_OUTPUT" \
             --summary "$GITHUB_STEP_SUMMARY"
 
@@ -164,12 +156,6 @@ jobs:
         with:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           name: alyraffauf
-      # aotriton for every ROCm GPU architecture takes about 5.5 hours on a
-      # Hydra big-parallel machine. nixos-unstable's 0.13b output is not on
-      # cache.nixos.org (Hydra killed the previous generation at its log
-      # limit), and nix prints only "building …" unless --print-build-logs is
-      # set, so the job looks idle until GitHub cancels it at 6 hours.
-      # rocm-merged, torch, and comfyui all wait on that derivation.
       - name: Build selected Linux targets
         timeout-minutes: 60
         env:
@@ -179,23 +165,6 @@ jobs:
           set -euo pipefail
           targets=()
           if [[ "$BUILD_VERMILION" == "true" ]]; then
-            plan=$(mktemp)
-            nix build --no-update-lock-file --dry-run \
-              .#nixosConfigurations.vermilion.config.system.build.toplevel \
-              >"$plan" 2>&1 || {
-                cat "$plan"
-                exit 1
-              }
-            built=$(mktemp)
-            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$plan" | awk '
-              /this derivation will be built:/ || /these [0-9]+ derivations will be built:/ { capture = 1; next }
-              /this path will be fetched/ || /these [0-9]+ paths will be fetched/ { capture = 0 }
-              capture { print }
-            ' >"$built"
-            if grep -E '/nix/store/[a-z0-9]+-(aotriton|rocm-merged|python3(\.[0-9]+)?-torch-[0-9])' "$built"; then
-              echo "::error title=ROCm stack is not in the binary cache::This nixpkgs pin would compile aotriton, rocm-merged, or torch on the runner. Those outputs have to come from cache.nixos.org or alyraffauf.cachix.org. Hydra needs about 5.5 hours for aotriton-0.13b on a big-parallel builder, and rocm-merged, torch, and comfyui do not start until it finishes."
-              exit 1
-            fi
             targets+=(.#nixosConfigurations.vermilion.config.system.build.toplevel)
           fi
           if [[ "$BUILD_DEVSHELL" == "true" ]]; then
