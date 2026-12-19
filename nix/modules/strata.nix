@@ -1,5 +1,7 @@
-_: {
+{self, ...}: {
   flake.nixosModules.strata = {
+    imports = [self.nixosModules.lemonade];
+
     hardware.amd-npu.strata = {
       enable = true;
       quant = "UD-IQ4_XS";

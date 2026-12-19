@@ -1,0 +1,16 @@
+id: require-lemonade-import
+valid:
+  - |
+    {self, ...}: {
+      flake.nixosModules.strata = {
+        imports = [self.nixosModules.lemonade];
+        hardware.amd-npu.strata.enable = true;
+      };
+    }
+invalid:
+  - |
+    _: {
+      flake.nixosModules.strata = {
+        hardware.amd-npu.strata.enable = true;
+      };
+    }

@@ -1,5 +1,4 @@
 {
-  features,
   inputs,
   self,
   ...
@@ -13,26 +12,56 @@
   flake.nixosConfigurations.vermilion = inputs.nixpkgs.lib.nixosSystem {
     system = "x86_64-linux";
 
-    modules =
-      features.nixos
-      ++ [
-        self.nixosModules.morgan
-        self.nixosModules.wifi
-        self.nixosModules.backups
-        self.nixosModules.backupMetrics
-        self.nixosModules.k3s
-        self.nixosModules.lemonade
-        self.nixosModules.strata
-        self.nixosModules.podman
-        self.nixosModules.halogen
-        self.nixosModules.comfyui
-        self.nixosModules.ollama
+    modules = with self.nixosModules; [
+      inputs.determinate.nixosModules.default
+      inputs.disko.nixosModules.disko
+      nixpkgs
+      sops
+      autoUpgrade
+      comin
+      nh
+      nix
 
-        self.nixosModules.alloy
-        self.nixosModules.observabilityCanary
+      locale
+      timezone
+      immutableUsers
+      authorizedKeys
+      fish
+      aly
+      shellTools
+      sudo
+      direnv
+      htop
 
-        self.nixosModules.vermilion
-      ];
+      journald
+      headless
+      fstrim
+      fwupd
+      btrfsScrub
+      tuned
+      lanzaboote
+      networkmanager
+      resolved
+      sshd
+      tailscale
+
+      morgan
+      wifi
+      backups
+      backupMetrics
+      k3s
+      lemonade
+      strata
+      podman
+      halogen
+      comfyui
+      ollama
+
+      alloy
+      observabilityCanary
+
+      vermilion
+    ];
   };
 
   blzrd.nodes.vermilion = {

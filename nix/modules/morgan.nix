@@ -1,5 +1,7 @@
 {self, ...}: {
   flake.nixosModules.morgan = {pkgs, ...}: {
+    imports = [self.nixosModules.fish];
+
     users.users.morgan = {
       description = "Morgan";
       hashedPassword = "!";

@@ -1,3 +1,6 @@
 _: {
-  flake.nixosModules.podman.virtualisation.podman.enable = true;
+  flake.nixosModules.podman = {
+    key = "kanto.nixosModules.podman";
+    virtualisation.podman.enable = true;
+  };
 }
