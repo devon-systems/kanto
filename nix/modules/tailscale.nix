@@ -1,5 +1,6 @@
 {self, ...}: {
   flake.nixosModules.tailscale = {config, ...}: {
+    key = "kanto.nixosModules.tailscale";
     imports = [self.nixosModules.sops];
 
     sops.secrets.tailscale-auth-key.sopsFile = self.lib.repoFile "secrets/tailscale.yaml";

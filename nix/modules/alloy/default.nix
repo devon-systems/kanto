@@ -1,6 +1,7 @@
-_: {
+{self, ...}: {
   flake.nixosModules.alloy = {config, ...}: {
     key = "kanto.nixosModules.alloy";
+    imports = [self.nixosModules.tailscale];
 
     systemd.tmpfiles.rules = ["d /var/lib/kanto-metrics 0755 root root -"];
 

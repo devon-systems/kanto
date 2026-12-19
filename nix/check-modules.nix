@@ -1,7 +1,13 @@
-{self, ...}: {
+{
+  inputs,
+  self,
+  sharedPackageSets,
+  ...
+}: {
   perSystem = {
     lib,
     pkgs,
+    system,
     ...
   }: let
     repoPrefix = "kanto";
@@ -83,16 +89,18 @@
         file = lib.removePrefix selfPrefix (def._file or "<unknown>");
         bodies = map applyModule (def.imports or []);
         keys = builtins.filter (key: key != null) (map (body: body.key or null) bodies);
+        hasOptions = lib.any (body: builtins.isAttrs body && (body ? options)) bodies;
         targets = lib.unique (lib.concatMap (body:
             lib.concatMap collectSelfTargets ((body.imports or []) ++ homeManagerImportsOf body))
           bodies);
       in {
-        inherit file keys targets;
+        inherit file hasOptions keys targets;
       };
       inspected = map inspectDefinition defs;
     in {
       id = "${class}.${name}";
       defFiles = map (entry: entry.file) inspected;
+      hasOptions = lib.any (entry: entry.hasOptions) inspected;
       keys = lib.concatMap (entry: entry.keys) inspected;
       missingKeyFiles = map (entry: entry.file) (builtins.filter (entry: entry.keys == []) inspected);
       importedTargets = lib.unique (lib.concatMap (entry: entry.targets) inspected);
@@ -113,14 +121,16 @@
       allModules;
 
     importedTargets = lib.unique (lib.concatMap (entry: entry.importedTargets) featureModules);
+    optionProviderIds = map (entry: entry.id) (builtins.filter (entry: entry.hasOptions) featureModules);
+    requiredKeyTargets = lib.unique (importedTargets ++ optionProviderIds);
 
     missingKeyFailures =
       lib.concatMap (
         target:
-          map (file: "missing key on imported provider ${target} (${file})")
+          map (file: "missing key on provider ${target} (${file})")
           (modulesById.${target}.missingKeyFiles or ["<unknown module>"])
       )
-      importedTargets;
+      requiredKeyTargets;
 
     allKeys =
       lib.concatMap (
@@ -330,6 +340,169 @@
       ++ nixosSubstituterFailures
       ++ unusedHostScopedCacheFailures;
 
+    isLinux = lib.hasSuffix "-linux" system;
+    metricsDir = "/var/lib/kanto-metrics";
+    optionalRepoUnits = [
+      "alloy.service"
+      "comin.service"
+      "k3s.service"
+      "lemond.service"
+      "prometheus-node-exporter.service"
+      "sshd.service"
+      "tailscaled.service"
+    ];
+
+    baseNixosModules = [
+      {
+        nixpkgs.pkgs = lib.mkDefault sharedPackageSets.x86_64-linux;
+        networking.hostName = lib.mkDefault "vermilion";
+        system.stateVersion = lib.mkDefault "26.05";
+        fileSystems."/" = lib.mkDefault {
+          device = "/dev/null";
+          fsType = "ext4";
+        };
+        boot.loader.grub.device = lib.mkDefault "nodev";
+        users.users.aly.isNormalUser = lib.mkDefault true;
+        users.allowNoPasswordLogin = lib.mkDefault true;
+      }
+    ];
+    baseNixosServiceNames =
+      builtins.attrNames
+      (inputs.nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = baseNixosModules;
+      }).config.systemd.services;
+
+    extraNixosStubModules = name:
+      lib.optional (name == "strata") {
+        hardware.amd-npu.gpuTarget = lib.mkDefault "gfx1151";
+      };
+
+    featureNixosNames =
+      map (entry: lib.removePrefix "nixosModules." entry.id)
+      (builtins.filter (entry: lib.hasPrefix "nixosModules." entry.id) featureModules);
+
+    checkNixosModuleIsolation = name: let
+      prefix = "nixosModules.${name}";
+      evaled = inputs.nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = baseNixosModules ++ [self.nixosModules.${name}] ++ extraNixosStubModules name;
+      };
+      cfg = evaled.config;
+
+      failedAssertions = map (entry: "${prefix}: assertion failed: ${entry.message}") (builtins.filter (entry: !entry.assertion) cfg.assertions);
+
+      upstreamServiceNames = lib.unique (lib.concatLists (map (
+          def:
+            if !(lib.hasPrefix selfPrefix (toString def.file)) && builtins.isAttrs def.value
+            then builtins.attrNames def.value
+            else []
+        )
+        evaled.options.systemd.services.definitionsWithLocations));
+
+      addedServices = lib.filterAttrs (svcName: _: !(builtins.elem svcName baseNixosServiceNames)) cfg.systemd.services;
+      isRunnableService = svc:
+        (svc.script or "")
+        != ""
+        || (svc.serviceConfig.ExecStart or null) != null
+        || (svc.startCommand or null) != null;
+      stubServiceFailures = lib.concatLists (lib.mapAttrsToList (svcName: svc:
+          lib.optional (!(builtins.elem svcName upstreamServiceNames) && !isRunnableService svc)
+          "${prefix}: systemd.services.${svcName} has no ExecStart/script (unguarded override of disabled service?)")
+        addedServices);
+
+      unitExists = unit:
+        if lib.hasSuffix ".service" unit
+        then cfg.systemd.services ? ${lib.removeSuffix ".service" unit}
+        else if lib.hasSuffix ".target" unit
+        then cfg.systemd.targets ? ${lib.removeSuffix ".target" unit}
+        else true;
+
+      referencedUnits = lib.unique (
+        lib.concatLists (lib.mapAttrsToList (_: svc:
+            (svc.after or [])
+            ++ (svc.before or [])
+            ++ (svc.requires or [])
+            ++ (svc.wants or [])
+            ++ (svc.bindsTo or [])
+            ++ (svc.partOf or []))
+          addedServices)
+        ++ lib.concatLists (lib.mapAttrsToList (_: fs:
+            lib.concatMap (opt:
+              if lib.hasPrefix "x-systemd.after=" opt
+              then [(lib.removePrefix "x-systemd.after=" opt)]
+              else if lib.hasPrefix "x-systemd.requires=" opt
+              then [(lib.removePrefix "x-systemd.requires=" opt)]
+              else [])
+            (fs.options or []))
+          cfg.fileSystems)
+      );
+      danglingUnitFailures =
+        map (unit: "${prefix}: references systemd unit ${unit} which is not enabled in standalone evaluation")
+        (builtins.filter (unit: builtins.elem unit optionalRepoUnits && !(unitExists unit)) referencedUnits);
+
+      hasAuthorizedKeys =
+        lib.any (user:
+          (user.openssh.authorizedKeys.keyFiles or [])
+          != []
+          || (user.openssh.authorizedKeys.keys or []) != [])
+        (builtins.attrValues cfg.users.users);
+      hasFishUser =
+        lib.any (user: (user.shell or null) != null && (user.shell.pname or "") == "fish")
+        (builtins.attrValues cfg.users.users);
+
+      alloyText =
+        if cfg.environment.etc ? "alloy/config.alloy"
+        then cfg.environment.etc."alloy/config.alloy".text or ""
+        else "";
+      execText = lib.concatStringsSep "\n" (lib.concatLists (lib.mapAttrsToList (_: svc: let
+          execStart = svc.serviceConfig.ExecStart or null;
+          execStrings =
+            if builtins.isList execStart
+            then execStart
+            else if builtins.isString execStart
+            then [execStart]
+            else [];
+        in
+          execStrings ++ (svc.serviceConfig.ReadWritePaths or []) ++ lib.optional ((svc.script or "") != "") svc.script)
+        addedServices));
+
+      referencesMetricsDir =
+        lib.hasInfix metricsDir alloyText
+        || lib.hasInfix metricsDir execText;
+      createsMetricsDir = lib.any (rule: lib.hasInfix metricsDir rule) cfg.systemd.tmpfiles.rules;
+      referencesTailscaleDns =
+        lib.hasInfix ".narwhal-snapper.ts.net" alloyText
+        || lib.any (machine: lib.hasInfix ".narwhal-snapper.ts.net" (machine.hostName or "")) cfg.nix.buildMachines;
+
+      silentEnablementFailures =
+        lib.optional (cfg.nix.gc.options != "" && !cfg.nix.gc.automatic)
+        "${prefix}: sets nix.gc.options without nix.gc.automatic = true"
+        ++ lib.optional (cfg.programs.nix-ld.libraries != [] && !cfg.programs.nix-ld.enable)
+        "${prefix}: sets programs.nix-ld.libraries without programs.nix-ld.enable = true"
+        ++ lib.optional ((cfg.networking.networkmanager.ensureProfiles.profiles or {}) != {} && !cfg.networking.networkmanager.enable)
+        "${prefix}: sets networking.networkmanager.ensureProfiles without networking.networkmanager.enable = true"
+        ++ lib.optional (((cfg.services.prometheus.exporters.node.enabledCollectors or []) != [] || (cfg.services.prometheus.exporters.node.extraFlags or []) != []) && !cfg.services.prometheus.exporters.node.enable)
+        "${prefix}: configures services.prometheus.exporters.node without enabling it"
+        ++ lib.optional (hasAuthorizedKeys && !cfg.services.openssh.enable)
+        "${prefix}: configures openssh.authorizedKeys without services.openssh.enable = true"
+        ++ lib.optional (cfg.services.fail2ban.enable && (cfg.services.fail2ban.jails.sshd.settings.enabled or false) && !cfg.services.openssh.enable)
+        "${prefix}: enables fail2ban sshd jail without services.openssh.enable = true"
+        ++ lib.optional (hasFishUser && !cfg.programs.fish.enable)
+        "${prefix}: assigns fish login shell without programs.fish.enable = true"
+        ++ lib.optional (referencesMetricsDir && !createsMetricsDir)
+        "${prefix}: references ${metricsDir} without creating it in systemd.tmpfiles.rules"
+        ++ lib.optional (referencesMetricsDir && !cfg.services.alloy.enable)
+        "${prefix}: references ${metricsDir} without services.alloy.enable = true"
+        ++ lib.optional (lib.hasInfix ''prometheus.scrape "comin"'' alloyText && !(cfg.services.comin.enable or false))
+        "${prefix}: Alloy scrapes comin without services.comin.enable = true"
+        ++ lib.optional (referencesTailscaleDns && !cfg.services.tailscale.enable)
+        "${prefix}: references *.narwhal-snapper.ts.net without services.tailscale.enable = true";
+    in
+      failedAssertions ++ stubServiceFailures ++ danglingUnitFailures ++ silentEnablementFailures;
+
+    moduleIsolationFailures = lib.concatMap checkNixosModuleIsolation featureNixosNames;
+
     mkAssertionCheck = name: failures:
       pkgs.runCommand name {} (
         if failures == []
@@ -340,12 +513,16 @@
         ''
       );
   in {
-    checks = {
-      module-keys = mkAssertionCheck "module-keys" moduleKeyFailures;
-      host-dedup = mkAssertionCheck "host-dedup" hostDedupFailures;
-      host-eval-hygiene = mkAssertionCheck "host-eval-hygiene" hostEvalHygieneFailures;
-      substituter-hygiene = mkAssertionCheck "substituter-hygiene" substituterHygieneFailures;
-      secret-refs = mkAssertionCheck "secret-refs" secretRefFailures;
-    };
+    checks =
+      {
+        module-keys = mkAssertionCheck "module-keys" moduleKeyFailures;
+        host-dedup = mkAssertionCheck "host-dedup" hostDedupFailures;
+        host-eval-hygiene = mkAssertionCheck "host-eval-hygiene" hostEvalHygieneFailures;
+        substituter-hygiene = mkAssertionCheck "substituter-hygiene" substituterHygieneFailures;
+        secret-refs = mkAssertionCheck "secret-refs" secretRefFailures;
+      }
+      // lib.optionalAttrs isLinux {
+        module-isolation = mkAssertionCheck "module-isolation" moduleIsolationFailures;
+      };
   };
 }

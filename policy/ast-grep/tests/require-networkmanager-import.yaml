@@ -14,3 +14,18 @@ invalid:
         networking.networkmanager.ensureProfiles.profiles.Demo = {};
       };
     }
+  - |
+    _: {
+      flake.nixosModules.wifi = {
+        networking.networkmanager = {
+          enable = true;
+          ensureProfiles.profiles.Demo = {};
+        };
+      };
+    }
+  - |
+    _: {
+      flake.nixosModules.wifi = {
+        networking.networkmanager.enable = true;
+      };
+    }
