@@ -16,7 +16,7 @@ _: {
         then "127.0.0.1"
         else "vermilion.narwhal-snapper.ts.net";
       cominPort =
-        if config.services.comin.enable
+        if config.services.comin.enable or false
         then config.services.comin.exporter.port
         else null;
     };
