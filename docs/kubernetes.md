@@ -144,8 +144,7 @@ Validate changes with `just check-k8s`.
 
 ### Add a host
 
-Create `nix/hosts/nixos/<host>/default.nix` and combine the shared lists from
-[`features.nix`](../nix/hosts/features.nix) with the host’s selected features
+Create `nix/hosts/nixos/<host>/default.nix` and select the host's features
 from [`nix/modules/`](../nix/modules/). Follow
 [Vermilion](../nix/hosts/nixos/vermilion/default.nix) for host settings and
 `blzrd` registration. Add host keys and rekey secrets.
