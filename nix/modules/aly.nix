@@ -21,7 +21,7 @@
     users.users.aly = {
       group = "aly";
       description = "Aly Raffauf";
-      extraGroups = ["networkmanager" "wheel"];
+      extraGroups = ["wheel"] ++ lib.optional config.networking.networkmanager.enable "networkmanager";
       hashedPasswordFile = config.sops.secrets.aly-password.path;
       isNormalUser = true;
       shell = pkgs.fish;

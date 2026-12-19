@@ -1,5 +1,9 @@
 _: {
   flake.nixosModules.alloy = {config, ...}: {
+    key = "kanto.nixosModules.alloy";
+
+    systemd.tmpfiles.rules = ["d /var/lib/kanto-metrics 0755 root root -"];
+
     services.alloy = {
       enable = true;
       extraFlags = [

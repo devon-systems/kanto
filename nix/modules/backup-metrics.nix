@@ -1,4 +1,8 @@
-{inputs, ...}: {
+{
+  inputs,
+  self,
+  ...
+}: {
   flake.nixosModules.backupMetrics = {
     config,
     lib,
@@ -10,7 +14,7 @@
     reporter = inputs.dvnpkgs.packages.${pkgs.stdenv.hostPlatform.system}.backup-metrics;
     command = "${lib.getExe reporter} --directory ${directory}";
   in {
-    systemd.tmpfiles.rules = ["d ${directory} 0755 root root -"];
+    imports = [self.nixosModules.alloy];
 
     systemd.services = lib.mkMerge [
       (lib.mapAttrs' (job: _:
