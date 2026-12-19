@@ -1,0 +1,18 @@
+id: no-write-shell-script
+valid:
+  - |
+    {pkgs, ...}:
+    pkgs.writeShellApplication {
+      name = "demo";
+      runtimeInputs = [pkgs.coreutils];
+      text = "echo ok";
+    }
+invalid:
+  - |
+    {pkgs, ...}: pkgs.writeShellScript "demo" "echo ok"
+  - |
+    {pkgs, ...}: pkgs.writeShellScriptBin "demo" "echo ok"
+  - |
+    {pkgs, ...}: with pkgs; writeShellScript "demo" "echo ok"
+  - |
+    {pkgs, ...}: with pkgs; writeShellScriptBin "demo" "echo ok"
