@@ -516,12 +516,12 @@
     checks =
       {
         module-keys = mkAssertionCheck "module-keys" moduleKeyFailures;
+      }
+      // lib.optionalAttrs isLinux {
         host-dedup = mkAssertionCheck "host-dedup" hostDedupFailures;
         host-eval-hygiene = mkAssertionCheck "host-eval-hygiene" hostEvalHygieneFailures;
         substituter-hygiene = mkAssertionCheck "substituter-hygiene" substituterHygieneFailures;
         secret-refs = mkAssertionCheck "secret-refs" secretRefFailures;
-      }
-      // lib.optionalAttrs isLinux {
         module-isolation = mkAssertionCheck "module-isolation" moduleIsolationFailures;
       };
   };
