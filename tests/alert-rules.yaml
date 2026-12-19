@@ -1,0 +1,70 @@
+rule_files:
+  - workload-rules.json
+evaluation_interval: 30s
+fuzzy_compare: true
+tests:
+  - name: Backup failure and overdue alerts respect grace periods
+    interval: 1m
+    input_series:
+      - series: 'restic_backup_job_info{job="node",instance="vermilion",backup="k3s"}'
+        values: "1+0x30"
+      - series: 'restic_backup_last_run_success{job="node",instance="vermilion",backup="k3s"}'
+        values: "1 0+0x29"
+      - series: 'restic_backup_last_success_timestamp_seconds{job="node",instance="vermilion",backup="k3s"}'
+        values: "1+0x30"
+      - series: 'restic_backup_job_info{job="node",instance="vermilion",backup="healthy"}'
+        values: "1+0x30"
+      - series: 'restic_backup_last_run_success{job="node",instance="vermilion",backup="healthy"}'
+        values: "1+0x30"
+      - series: 'restic_backup_last_success_timestamp_seconds{job="node",instance="vermilion",backup="healthy"}'
+        values: "1000+60x30"
+    promql_expr_test:
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupFailed",alertstate="firing"})'
+        eval_time: 5m30s
+        exp_samples: []
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupFailed",alertstate="firing"})'
+        eval_time: 6m
+        exp_samples:
+          - labels: '{instance="vermilion",backup="k3s"}'
+            value: 1
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupMetricsMissing",alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: Missing backup metrics alert fires after one hour of absence
+    interval: 10m
+    input_series: []
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="HostBackupMetricsMissing",alertstate="firing"})'
+        eval_time: 50m
+        exp_samples: []
+      - expr: 'count(ALERTS{alertname="HostBackupMetricsMissing",alertstate="firing"})'
+        eval_time: 60m
+        exp_samples:
+          - labels: "{}"
+            value: 1
+  - name: Backup overdue and never-succeeded alerts respect 48h threshold
+    interval: 5m
+    input_series:
+      - series: 'restic_backup_job_info{job="node",instance="vermilion",backup="stale"}'
+        values: "1+0x600"
+      - series: 'restic_backup_last_success_timestamp_seconds{job="node",instance="vermilion",backup="stale"}'
+        values: "1+0x600"
+      - series: 'restic_backup_job_info{job="node",instance="vermilion",backup="never"}'
+        values: "1+0x600"
+    promql_expr_test:
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupOverdue",alertstate="firing"})'
+        eval_time: 48h15m
+        exp_samples: []
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupOverdue",alertstate="firing"})'
+        eval_time: 48h16m
+        exp_samples:
+          - labels: '{instance="vermilion",backup="stale"}'
+            value: 1
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupSuccessMissing",alertstate="firing"})'
+        eval_time: 47h59m
+        exp_samples: []
+      - expr: 'sum by (instance, backup) (ALERTS{alertname="HostBackupSuccessMissing",alertstate="firing"})'
+        eval_time: 48h
+        exp_samples:
+          - labels: '{instance="vermilion",backup="never"}'
+            value: 1

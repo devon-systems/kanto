@@ -1,4 +1,8 @@
-{self, ...}: {
+{
+  inputs,
+  self,
+  ...
+}: {
   perSystem = {
     lib,
     pkgs,
@@ -28,6 +32,17 @@
           promtool check rules ${lib.escapeShellArgs (map toString ruleFiles)}
           touch "$out"
         '';
+
+      monitoring-queries = inputs.dvnpkgs.lib.hygiene.mkMonitoringQueryCheck {
+        inherit lib pkgs;
+        prometheusConfig = self.nixosConfigurations.vermilion.config.services.prometheus;
+        testFiles = [
+          {
+            name = "alert-rules.yaml";
+            path = self.lib.repoFile "tests/alert-rules.yaml";
+          }
+        ];
+      };
 
       alloy-config =
         pkgs.runCommand "alloy-config" {
