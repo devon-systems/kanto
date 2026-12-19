@@ -3,10 +3,21 @@
   self,
   ...
 }: {
-  flake.nixosModules.vermilion = {
+  flake.nixosModules.vermilion = {pkgs, ...}: {
     hardware.facter.reportPath = ./facter.json;
     networking.hostName = "vermilion";
     system.stateVersion = "26.05";
+
+    users.users.aly.packages = with pkgs; [
+      bun
+      codex
+      gh
+      imagemagick
+      lazygit
+      nodejs
+      opencode
+      uv
+    ];
   };
 
   flake.nixosConfigurations.vermilion = inputs.nixpkgs.lib.nixosSystem {
@@ -50,8 +61,8 @@
       backups
       backupMetrics
       k3s
+      amdNpu
       lemonade
-      strata
       podman
       halogen
       comfyui

@@ -1,0 +1,16 @@
+id: require-amd-npu-import
+valid:
+  - |
+    {self, ...}: {
+      flake.nixosModules.lemonade = {
+        imports = [self.nixosModules.amdNpu];
+        hardware.amd-npu.lemonade.user = "lemonade";
+      };
+    }
+invalid:
+  - |
+    _: {
+      flake.nixosModules.lemonade = {
+        hardware.amd-npu.lemonade.user = "lemonade";
+      };
+    }

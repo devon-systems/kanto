@@ -55,7 +55,7 @@ class AliasTests(unittest.TestCase):
                 self.assertNotIn("Qwen3.8-Flash-Next-Strata", actual_models)
                 self.assertEqual(
                     set(actual_models),
-                    {"Qwen3.8-Flash-Next-Strata-Fallback", "roommate-model"},
+                    {"roommate-model"},
                 )
                 self.assertEqual(
                     json.loads(settings.read_text()),

@@ -21,10 +21,6 @@
       metricsScraper = "alloy";
       requireMetricsTmpfiles = true;
       hostScopedCaches = ["https://nix-amd-ai.cachix.org"];
-      extraNixosStubModules = name:
-        lib.optional (name == "strata") {
-          hardware.amd-npu.gpuTarget = lib.mkDefault "gfx1151";
-        };
     };
   };
 }

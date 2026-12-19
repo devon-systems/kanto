@@ -1,11 +1,11 @@
-id: require-lemonade-import
+id: require-amd-npu-import
 language: nix
 severity: error
-message: Modules configuring hardware.amd-npu must import self.nixosModules.lemonade.
+message: Modules configuring hardware.amd-npu must import self.nixosModules.amdNpu.
 files:
   - nix/modules/**/*.nix
 ignores:
-  - nix/modules/lemonade.nix
+  - nix/modules/amd-npu.nix
 rule:
   kind: binding
   all:
@@ -18,5 +18,5 @@ rule:
         not:
           has:
             kind: select_expression
-            regex: ^self\.nixosModules\.lemonade$
+            regex: ^self\.nixosModules\.amdNpu$
             stopBy: end

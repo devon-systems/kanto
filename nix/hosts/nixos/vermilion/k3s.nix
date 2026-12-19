@@ -55,8 +55,14 @@ _: {
 
     systemd.tmpfiles.rules = ["d /var/lib/rancher/k3s/storage 0755 root root -"];
 
+    # Expose cluster API and local inference services only to k3s pods over cni0.
     networking.firewall.interfaces = {
-      cni0.allowedTCPPorts = [6443];
+      cni0.allowedTCPPorts = [
+        6443
+        config.hardware.amd-npu.lemonade.port
+        config.services.comfyui.port
+        config.services.ollama.port
+      ];
       ${tailscaleIface}.allowedTCPPorts = [6443];
     };
   };

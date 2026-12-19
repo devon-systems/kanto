@@ -29,8 +29,6 @@
 
     users.users.${lemonade.user}.autoSubUidGidRange = true;
 
-    hardware.amd-npu.strata.modelName = "Qwen3.8-Flash-Next-Strata-Fallback";
-
     system.build.halogenReconcile = reconcile;
     systemd.services.lemond = {
       path = ["/run/wrappers" config.virtualisation.podman.package pkgs.shadow];

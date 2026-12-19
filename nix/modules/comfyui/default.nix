@@ -11,22 +11,10 @@ _: {
       runtimeInputs = [pkgs.curl pkgs.python3];
       text = ''exec python3 ${./_fetch-models.py} "$@"'';
     };
-    python = pkgs.python3.override {
-      packageOverrides = final: prev: {
-        torch = prev.torch.override {
-          cudaSupport = false;
-          rocmSupport = true;
-          triton = final.triton-no-cuda;
-        };
-      };
-    };
   in {
     services.comfyui = {
       enable = true;
       listen = ["0.0.0.0"];
-      package = pkgs.comfyui.override {python3 = python;};
-      # Fused attention corrupts longer Qwen text encodings on gfx1151.
-      extraArgs = ["--use-split-cross-attention"];
     };
 
     users.users.comfyui.extraGroups = ["render" "video"];
@@ -54,8 +42,5 @@ _: {
         install -Dm644 ${./workflows/krea2-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/krea2-turbo.json
       '';
     };
-
-    # HTTPS reaches this service through the in-cluster proxy.
-    networking.firewall.interfaces.cni0.allowedTCPPorts = [config.services.comfyui.port];
   };
 }

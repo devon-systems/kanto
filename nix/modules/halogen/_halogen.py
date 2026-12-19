@@ -18,6 +18,8 @@ from typing import Any
 OBSOLETE_MODELS = (
     "Qwen3.8-Flash-Next-Strata",
     "user.Qwen3.8-Flash-Next-Strata",
+    "Qwen3.8-Flash-Next-Strata-Fallback",
+    "user.Qwen3.8-Flash-Next-Strata-Fallback",
     "Qwen3.8-Flash-Next-Halogen",
     "user.Qwen3.8-Flash-Next-Halogen",
 )

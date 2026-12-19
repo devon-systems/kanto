@@ -1,10 +1,9 @@
-"""Unit tests for Kanto's Halogen reconciliation and CI ROCm cache guard."""
+"""Unit tests for Kanto's Halogen reconciliation and CI path filter."""
 
 import importlib.util
 import json
 import os
 import stat
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,8 +20,7 @@ def load_module(name: str, path: Path):
     return module
 
 
-halogen = load_module("kanto_halogen", ROOT / "nix/modules/_halogen.py")
-ci_plan = load_module("kanto_ci_plan", ROOT / "scripts/ci-plan.py")
+halogen = load_module("kanto_halogen", ROOT / "nix/modules/halogen/_halogen.py")
 ci_paths = load_module("kanto_ci_paths", ROOT / "scripts/ci-paths.py")
 
 
@@ -50,6 +48,7 @@ class HalogenUnitTests(unittest.TestCase):
                 json.dumps(
                     {
                         "Qwen3.8-Flash-Next-Strata": {"recipe": "strata"},
+                        "Qwen3.8-Flash-Next-Strata-Fallback": {"recipe": "strata"},
                         "roommate-model": {"recipe": "llamacpp"},
                     }
                 )
@@ -81,64 +80,6 @@ class HalogenUnitTests(unittest.TestCase):
             )
             self.assertEqual(stat.S_IMODE(models.stat().st_mode), 0o600)
             self.assertEqual(stat.S_IMODE(aliases.stat().st_mode), 0o600)
-
-
-class RocmCacheGuardTests(unittest.TestCase):
-    def test_detects_uncached_rocm_outputs(self):
-        drv_json = {
-            "derivations": {
-                "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aotriton-0.13b.drv": {
-                    "outputs": {
-                        "out": {
-                            "path": "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aotriton-0.13b"
-                        }
-                    }
-                },
-                "/nix/store/cccccccccccccccccccccccccccccccc-python3.13-torch-2.8.drv": {
-                    "outputs": {
-                        "out": {
-                            "path": "/nix/store/dddddddddddddddddddddddddddddddd-python3.13-torch-2.8"
-                        }
-                    }
-                },
-            }
-        }
-
-        def fake_run(cmd: list[str], **_kwargs):
-            if cmd[:2] == ["nix", "eval"]:
-                return subprocess.CompletedProcess(
-                    cmd,
-                    0,
-                    stdout="/nix/store/00000000000000000000000000000000-vermilion.drv\n",
-                )
-            if cmd[:2] == ["nix-store", "--query"]:
-                return subprocess.CompletedProcess(
-                    cmd,
-                    0,
-                    stdout=(
-                        "/nix/store/11111111111111111111111111111111-hello-1.0.drv\n"
-                        "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aotriton-0.13b.drv\n"
-                        "/nix/store/cccccccccccccccccccccccccccccccc-python3.13-torch-2.8.drv\n"
-                    ),
-                )
-            if cmd[:3] == ["nix", "derivation", "show"]:
-                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(drv_json))
-            raise AssertionError(f"Unexpected command: {cmd}")
-
-        with (
-            patch.object(ci_plan.subprocess, "run", side_effect=fake_run),
-            patch.object(
-                ci_plan,
-                "find_cache",
-                side_effect=lambda p: None if "aotriton" in p else "cache.nixos.org",
-            ),
-        ):
-            uncached = ci_plan.find_uncached_rocm_outputs("vermilion")
-
-        self.assertEqual(
-            uncached,
-            ["/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aotriton-0.13b"],
-        )
 
 
 class CiPathsTests(unittest.TestCase):
