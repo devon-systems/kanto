@@ -18,7 +18,7 @@ spec.loader.exec_module(fetcher)
 
 
 class FetchModelsTests(unittest.TestCase):
-    def test_migrates_valid_symlink_without_downloading(self):
+    def test_migrates_valid_symlink_without_downloading(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             store = root / "store-model.safetensors"
@@ -54,7 +54,7 @@ class FetchModelsTests(unittest.TestCase):
             self.assertFalse(dest.is_symlink())
             self.assertEqual(dest.read_bytes(), payload)
 
-    def test_retries_fresh_when_resumed_partial_has_bad_checksum(self):
+    def test_retries_fresh_when_resumed_partial_has_bad_checksum(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             models_dir = root / "models"
@@ -89,7 +89,7 @@ class FetchModelsTests(unittest.TestCase):
             self.assertEqual((models_dir / "unet/model.bin").read_bytes(), payload)
             self.assertFalse(partial.exists())
 
-    def test_rejects_path_traversal(self):
+    def test_rejects_path_traversal(self) -> None:
         with (
             tempfile.TemporaryDirectory() as directory,
             self.assertRaisesRegex(ValueError, "escapes"),

@@ -1,4 +1,4 @@
-"""Reconcile Lemonade Halogen state files and ensure the Halogen backend/model are installed."""
+"""Reconcile Lemonade Halogen state and ensure its backend and model are installed."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
 
 OBSOLETE_MODELS = (
     "Qwen3.8-Flash-Next-Strata",
@@ -32,7 +31,7 @@ HALOGEN_ALIASES = {
 DEFAULT_MODEL = "Qwen3.8-Flash-Next-Halogen"
 
 
-def atomic_write_json(path: Path, data: Any, *, preserve_mode: bool = True) -> None:
+def atomic_write_json(path: Path, data: object, *, preserve_mode: bool = True) -> None:
     """Atomically write JSON to path, preserving existing permissions when present."""
     path.parent.mkdir(parents=True, exist_ok=True)
     mode = 0o644
@@ -50,12 +49,12 @@ def atomic_write_json(path: Path, data: Any, *, preserve_mode: bool = True) -> N
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp_path, path)
+        temp_path.replace(path)
     finally:
         temp_path.unlink(missing_ok=True)
 
 
-def load_json_object(path: Path) -> dict[str, Any]:
+def load_json_object(path: Path) -> dict[str, object]:
     """Read a JSON object from path."""
     parsed = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(parsed, dict):
@@ -88,7 +87,7 @@ def reconcile_state(default_cache_dir: Path) -> None:
 
     cache_dir = Path(os.environ.get("LEMONADE_CACHE_DIR") or default_cache_dir)
     aliases_path = cache_dir / "aliases.json"
-    aliases: dict[str, Any] = (
+    aliases: dict[str, object] = (
         load_json_object(aliases_path) if aliases_path.is_file() else {}
     )
     aliases.update(HALOGEN_ALIASES)
@@ -113,7 +112,7 @@ def bootstrap_halogen(
     max_attempts: int = 60,
     poll_interval_seconds: float = 2.0,
 ) -> None:
-    """Wait for lemond, install the halogen:rocm backend, and pull the model if absent."""
+    """Wait for lemond, install halogen:rocm, and pull the model if absent."""
     ready = False
     for attempt in range(max_attempts):
         probe = subprocess.run(

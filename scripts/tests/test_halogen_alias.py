@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 class AliasTests(unittest.TestCase):
-    def test_migration_preserves_other_models_and_is_idempotent(self):
+    def test_migration_preserves_other_models_and_is_idempotent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config = root / "config/lemonade"

@@ -7,12 +7,13 @@ import stat
 import tempfile
 import unittest
 from pathlib import Path
+from types import ModuleType
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def load_module(name: str, path: Path):
+def load_module(name: str, path: Path) -> ModuleType:
     spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -24,7 +25,7 @@ halogen = load_module("kanto_halogen", ROOT / "nix/modules/halogen/_halogen.py")
 
 
 class HalogenUnitTests(unittest.TestCase):
-    def test_reconcile_state_is_atomic_and_preserves_mode(self):
+    def test_reconcile_state_is_atomic_and_preserves_mode(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_dir = root / "config/lemonade"

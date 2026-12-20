@@ -42,10 +42,10 @@ def migrate_symlink(destination: Path, expected_sha256: str) -> bool:
     temp_path = Path(temporary)
     try:
         shutil.copyfile(destination, temp_path)
-        os.chmod(temp_path, 0o644)
+        temp_path.chmod(0o644)
         if sha256_file(temp_path).lower() != expected_sha256.lower():
             return False
-        os.replace(temp_path, destination)
+        temp_path.replace(destination)
         return True
     finally:
         temp_path.unlink(missing_ok=True)
@@ -70,8 +70,8 @@ def download_file(url: str, partial: Path, *, resume: bool) -> None:
     subprocess.run(command, check=True)
 
 
-def fetch_model(models_dir: Path, entry: dict[str, object]) -> None:
-    """Ensure a single manifest model is present and matches its SHA-256."""
+def parse_manifest_entry(entry: dict[str, object]) -> tuple[str, str, str, str]:
+    """Validate and extract (directory, name, url, sha256) from a manifest entry."""
     directory = entry.get("directory")
     name = entry.get("name")
     url = entry.get("url")
@@ -84,14 +84,14 @@ def fetch_model(models_dir: Path, entry: dict[str, object]) -> None:
         or not SHA256_PATTERN.fullmatch(expected_sha)
     ):
         raise ValueError(f"Invalid model manifest entry: {entry!r}")
+    return directory, name, url, expected_sha
 
-    destination = resolve_destination(models_dir, directory, name)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(destination.name + ".part")
 
+def _has_valid_existing_model(destination: Path, name: str, expected_sha: str) -> bool:
+    """Return True if destination already exists and matches expected_sha."""
     if destination.is_symlink():
         if migrate_symlink(destination, expected_sha):
-            return
+            return True
         print(
             f"Migrated symlink checksum mismatch for {name}; re-downloading",
             file=sys.stderr,
@@ -99,12 +99,24 @@ def fetch_model(models_dir: Path, entry: dict[str, object]) -> None:
         destination.unlink(missing_ok=True)
     elif destination.is_file():
         if sha256_file(destination).lower() == expected_sha.lower():
-            return
+            return True
         print(
             f"Existing file checksum mismatch for {name}; re-downloading",
             file=sys.stderr,
         )
+    return False
 
+
+def fetch_model(models_dir: Path, entry: dict[str, object]) -> None:
+    """Ensure a single manifest model is present and matches its SHA-256."""
+    directory, name, url, expected_sha = parse_manifest_entry(entry)
+
+    destination = resolve_destination(models_dir, directory, name)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if _has_valid_existing_model(destination, name, expected_sha):
+        return
+
+    partial = destination.with_name(destination.name + ".part")
     had_partial = partial.is_file()
     print(f"Downloading {name}", flush=True)
     try:
@@ -127,12 +139,12 @@ def fetch_model(models_dir: Path, entry: dict[str, object]) -> None:
             )
             download_file(url, partial, resume=False)
             if sha256_file(partial).lower() == expected_sha.lower():
-                os.replace(partial, destination)
+                partial.replace(destination)
                 return
             partial.unlink(missing_ok=True)
         raise ValueError(f"Checksum mismatch: {name}")
 
-    os.replace(partial, destination)
+    partial.replace(destination)
 
 
 def sync_manifest(manifest_path: Path, models_dir: Path) -> None:
@@ -154,7 +166,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         sync_manifest(args.manifest, args.models_directory)
-        return 0
     except (
         OSError,
         TypeError,
@@ -164,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     ) as err:
         print(f"comfyui-fetch-models: {err}", file=sys.stderr)
         return 1
+    return 0
 
 
 if __name__ == "__main__":
