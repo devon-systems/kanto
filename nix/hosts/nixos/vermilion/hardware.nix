@@ -1,6 +1,6 @@
 _: {
   flake.nixosModules.vermilion = {pkgs, ...}: {
-    environment.systemPackages = [pkgs.nvtopPackages.amd];
+    environment.systemPackages = [pkgs.nvtop];
 
     hardware.amd-npu = {
       gpuTarget = "gfx1151";
