@@ -23,6 +23,14 @@
             after = ["kanto-backup-metrics-start-${job}.service"];
             onSuccess = ["kanto-backup-metrics-${job}.service"];
             onFailure = ["kanto-backup-metrics-${job}.service"];
+            unitConfig = {
+              StartLimitBurst = 2;
+              StartLimitIntervalSec = "6h";
+            };
+            serviceConfig = {
+              Restart = "on-failure";
+              RestartSec = "2m";
+            };
           })
         config.services.restic.backups)
       (lib.listToAttrs (map (job:
