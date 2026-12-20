@@ -32,7 +32,7 @@
   in {
     checks = {
       sops-recipients = inputs.dvnpkgs.lib.hygiene.mkSopsPolicyCheck {
-        inherit lib pkgs activeHosts;
+        inherit lib pkgs self activeHosts;
         dvnSops = inputs'.dvnpkgs.packages.dvn-sops;
         root = ../.;
         flux = true;
@@ -66,6 +66,11 @@
       scripts-typecheck = inputs.dvnpkgs.lib.hygiene.mkScriptsTypecheck {
         inherit lib pkgs;
         src = scriptsSource;
+      };
+
+      renovate-config = inputs.dvnpkgs.lib.hygiene.mkRenovateCheck {
+        inherit pkgs;
+        renovateConfig = ../renovate.json;
       };
     };
   };
