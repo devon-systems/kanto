@@ -19,11 +19,21 @@
     systemd.services = lib.mkMerge [
       (lib.mapAttrs' (job: _:
           lib.nameValuePair "restic-backups-${job}" {
+            wants = ["kanto-backup-metrics-start-${job}.service"];
+            after = ["kanto-backup-metrics-start-${job}.service"];
             onSuccess = ["kanto-backup-metrics-${job}.service"];
             onFailure = ["kanto-backup-metrics-${job}.service"];
-            serviceConfig.ExecStartPre = lib.mkBefore ["-${command} --start ${lib.escapeShellArg job}"];
           })
         config.services.restic.backups)
+      (lib.listToAttrs (map (job:
+          lib.nameValuePair "kanto-backup-metrics-start-${job}" {
+            description = "Record backup start for ${job}";
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "-${command} --start ${lib.escapeShellArg job}";
+            };
+          })
+        jobs))
       (lib.listToAttrs (map (job:
           lib.nameValuePair "kanto-backup-metrics-${job}" {
             description = "Publish completed backup result for ${job}";
