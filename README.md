@@ -55,8 +55,7 @@ For a feature with supporting files, put `default.nix` and the files in one
 directory, as in [ComfyUI](nix/modules/comfyui/). Prefix Nix helpers with `_`
 so `import-tree` skips them.
 
-Kubernetes secrets live in `k8s/secrets/`. See [`STYLE.md`](STYLE.md) for
-repository architecture and style conventions.
+Kubernetes secrets live in `k8s/secrets/`.
 
 ## Development
 
