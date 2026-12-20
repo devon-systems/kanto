@@ -1,6 +1,7 @@
 _: {
   flake.nixosModules.vermilion = {config, ...}: let
     backupDefaults = {
+      checkOpts = ["--with-cache" "--read-data-subset=1/30"];
       extraBackupArgs = ["--cleanup-cache"];
       initialize = true;
       passwordFile = config.sops.secrets.restic-password.path;
