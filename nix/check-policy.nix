@@ -53,6 +53,14 @@
         checkK8s = inputs'.dvnpkgs.packages.check-k8s;
         k8sDir = ../k8s;
         kubernetesVersion = "${lib.versions.majorMinor pkgs.k3s.version}.0";
+        extraPolicyDir = ../policy/k8s;
+      };
+
+      host-readmes = inputs.dvnpkgs.lib.hygiene.mkHostReadmesCheck {
+        inherit pkgs;
+        generateHostReadmes = inputs'.dvnpkgs.packages.generate-host-readmes;
+        root = ../.;
+        repoName = "kanto";
       };
 
       ast-grep = inputs.dvnpkgs.lib.hygiene.mkAstGrepCheck {
