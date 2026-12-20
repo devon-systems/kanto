@@ -9,7 +9,6 @@ _: {
       fileset = lib.fileset.unions [
         ./modules/halogen/_halogen.py
         ./modules/comfyui/_fetch-models.py
-        ../scripts/ci-paths.py
         ../scripts/tests/test_fetch_models.py
         ../scripts/tests/test_kanto_scripts.py
       ];

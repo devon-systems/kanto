@@ -1,4 +1,4 @@
-"""Unit tests for Kanto's Halogen reconciliation and CI path filter."""
+"""Unit tests for Kanto's Halogen reconciliation."""
 
 import importlib.util
 import json
@@ -21,7 +21,6 @@ def load_module(name: str, path: Path):
 
 
 halogen = load_module("kanto_halogen", ROOT / "nix/modules/halogen/_halogen.py")
-ci_paths = load_module("kanto_ci_paths", ROOT / "scripts/ci-paths.py")
 
 
 class HalogenUnitTests(unittest.TestCase):
@@ -80,72 +79,6 @@ class HalogenUnitTests(unittest.TestCase):
             )
             self.assertEqual(stat.S_IMODE(models.stat().st_mode), 0o600)
             self.assertEqual(stat.S_IMODE(aliases.stat().st_mode), 0o600)
-
-
-class CiPathsTests(unittest.TestCase):
-    def test_skips_when_no_relevant_paths_changed(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            gh_output = root / "output.txt"
-            gh_summary = root / "summary.txt"
-            env = {
-                "EVENT_NAME": "pull_request",
-                "PR_BASE": "1" * 40,
-                "GITHUB_OUTPUT": str(gh_output),
-                "GITHUB_STEP_SUMMARY": str(gh_summary),
-            }
-            with (
-                patch.dict(os.environ, env, clear=True),
-                patch.object(ci_paths, "ensure_commit_present", return_value=True),
-                patch.object(ci_paths, "changed_paths", return_value=[]),
-            ):
-                rc = ci_paths.main(
-                    [
-                        "--output-key",
-                        "eval",
-                        "--label",
-                        "Nix build planning",
-                        "--skip-reason",
-                        "no Nix changes",
-                        "--",
-                        "flake.nix",
-                    ]
-                )
-            self.assertEqual(rc, 0)
-            self.assertEqual(gh_output.read_text(), "eval=false\n")
-            self.assertIn("Skipped Nix build planning", gh_summary.read_text())
-
-    def test_runs_and_lists_changed_paths_on_push(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            gh_output = root / "output.txt"
-            gh_summary = root / "summary.txt"
-            env = {
-                "EVENT_NAME": "push",
-                "PUSH_BEFORE": "2" * 40,
-                "GITHUB_OUTPUT": str(gh_output),
-                "GITHUB_STEP_SUMMARY": str(gh_summary),
-            }
-            with (
-                patch.dict(os.environ, env, clear=True),
-                patch.object(ci_paths, "ensure_commit_present", return_value=True),
-                patch.object(ci_paths, "changed_paths", return_value=["k8s/app.yaml"]),
-            ):
-                rc = ci_paths.main(
-                    [
-                        "--label",
-                        "check-k8s",
-                        "--skip-reason",
-                        "no k8s changes",
-                        "--check-push",
-                        "--list-changed",
-                        "--",
-                        "k8s/",
-                    ]
-                )
-            self.assertEqual(rc, 0)
-            self.assertEqual(gh_output.read_text(), "run=true\n")
-            self.assertIn("- `k8s/app.yaml`", gh_summary.read_text())
 
 
 if __name__ == "__main__":
