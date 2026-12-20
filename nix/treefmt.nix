@@ -20,7 +20,11 @@
         ruff-check.enable = true;
         ruff-format.enable = true;
         shellcheck.enable = true;
-        shfmt.enable = true;
+        shfmt = {
+          enable = true;
+          indent_size = 2;
+          simplify = true;
+        };
         statix.enable = true;
         yamllint = {
           enable = true;
