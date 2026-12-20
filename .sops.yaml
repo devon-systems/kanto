@@ -31,6 +31,7 @@ creation_rules:
           - *user_aly_verdanturf
           - *host_vermilion
   - path_regex: ^k8s/secrets/.*\.ya?ml$
+    encrypted_regex: ^(data|stringData)$
     key_groups:
       - age:
           - *user_aly_fallarbor
