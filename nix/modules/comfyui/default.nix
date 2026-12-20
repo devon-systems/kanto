@@ -36,11 +36,17 @@ _: {
       };
     };
 
-    systemd.services.comfyui = {
-      preStart = lib.mkAfter ''
-        install -Dm644 ${./workflows/z-image-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/z-image-turbo.json
-        install -Dm644 ${./workflows/krea2-turbo.json} ${config.services.comfyui.dataDir}/user/default/workflows/krea2-turbo.json
-      '';
+    systemd.services.comfyui = let
+      installWorkflows = pkgs.writeShellApplication {
+        name = "comfyui-install-workflows";
+        runtimeInputs = [pkgs.coreutils];
+        text = ''
+          install -Dm644 ${./workflows/z-image-turbo.json} ${lib.escapeShellArg "${config.services.comfyui.dataDir}/user/default/workflows/z-image-turbo.json"}
+          install -Dm644 ${./workflows/krea2-turbo.json} ${lib.escapeShellArg "${config.services.comfyui.dataDir}/user/default/workflows/krea2-turbo.json"}
+        '';
+      };
+    in {
+      serviceConfig.ExecStartPre = lib.mkAfter [(lib.getExe installWorkflows)];
     };
   };
 }

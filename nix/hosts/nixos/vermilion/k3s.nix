@@ -38,19 +38,29 @@ _: {
       };
     };
 
-    systemd.services.k3s = {
+    systemd.services.k3s = let
+      waitForTailscale = pkgs.writeShellApplication {
+        name = "k3s-wait-tailscale";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.gnugrep
+          pkgs.iproute2
+        ];
+        text = ''
+          for ((attempt = 1; attempt <= 60; attempt++)); do
+            if ip -4 addr show dev ${lib.escapeShellArg tailscaleIface} | grep -qF " ${tailscaleIp}/"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Timed out waiting for ${tailscaleIp} on ${tailscaleIface}" >&2
+          exit 1
+        '';
+      };
+    in {
       after = ["tailscaled.service"];
       wants = ["tailscaled.service"];
-      preStart = ''
-        for _ in $(seq 60); do
-          if ${lib.getExe' pkgs.iproute2 "ip"} -4 addr show dev ${lib.escapeShellArg tailscaleIface} | grep -qF " ${tailscaleIp}/"; then
-            exit 0
-          fi
-          sleep 1
-        done
-        echo "Timed out waiting for ${tailscaleIp} on ${tailscaleIface}" >&2
-        exit 1
-      '';
+      serviceConfig.ExecStartPre = lib.getExe waitForTailscale;
     };
 
     systemd.tmpfiles.rules = ["d /var/lib/rancher/k3s/storage 0755 root root -"];
