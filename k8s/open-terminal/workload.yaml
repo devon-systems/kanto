@@ -26,6 +26,12 @@ spec:
   template:
     metadata:
       annotations:
+        security.aly.codes/exception-drop-all: >-
+          Open Terminal multi-user mode uses sudo and user-management commands
+          that require capabilities such as SETUID, SETGID, and CHOWN.
+        security.aly.codes/exception-non-root: >-
+          Open Terminal multi-user mode runs with root privileges to create
+          per-user accounts and switch users via sudo.
         security.aly.codes/exception-privilege-escalation: >-
           Open Terminal multi-user mode uses sudo to create and switch between
           users inside the container.

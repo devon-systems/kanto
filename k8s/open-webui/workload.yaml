@@ -25,6 +25,10 @@ spec:
       app: open-webui
   template:
     metadata:
+      annotations:
+        security.aly.codes/exception-non-root: >-
+          The upstream open-webui image defaults to root and writes to
+          /app/backend and its root-owned persistent data volume.
       labels:
         app: open-webui
     spec:
@@ -42,7 +46,7 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop:
-                - NET_RAW
+                - ALL
           env:
             - name: VERMILION_IP
               valueFrom:
