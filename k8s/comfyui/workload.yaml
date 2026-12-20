@@ -70,7 +70,8 @@ spec:
           configMap:
             name: comfyui-proxy
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 2Gi
 ---
 apiVersion: v1
 kind: Service
