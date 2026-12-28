@@ -215,10 +215,21 @@ manage the downloaded model list.
 ### Manage Lemonade models
 
 Lemonade serves Qwen3.8 Flash Next through its built-in Halogen backend.
-Vermilion's `lemond-halogen` service installs the digest-pinned Halogen image
-through Lemonade, then downloads the upstream HGN checkpoint and vision assets
-into `/var/lib/lemonade/models`. Lemonade runs the image under rootless Podman
-when a client loads the model. The model catalog lists approximately 119 GB of
+Vermilion's `lemond-halogen` service pulls the digest-pinned Halogen `0.25.0`
+image first, installs the Halogen backend through Lemonade, and downloads the
+upstream HGN checkpoint and vision assets into `/var/lib/lemonade/models`.
+Lemonade runs the container under rootless Podman through a wrapper that adds
+`--ipc=host`, `--ulimit memlock=-1:-1`, an NVMe prompt-cache mount at
+`/var/lib/lemonade/halogen-cache` (64 GiB cap), a 30-second stop grace period
+for disk-cache flushes, and host-level Halogen settings: 8 concurrent slots, a
+786,432-position KV pool (`HALOGEN_POOL_RESERVE=2048`), 128 prompt-cache entries
+with 4 branches, locked weights (`HALOGEN_WEIGHTS_LOCK=1` with
+`vm.compact_unevictable_allowed=0`), background n-gram prewarming, and
+Qwen3.8-Flash-Next's thinking-mode sampling defaults (`temperature=1.0`,
+`top_p=0.95`, `top_k=20`, overridable per request including `temperature: 0`).
+If a load arrives before the pinned `0.25.0` image finishes pulling on a cold
+host, the wrapper logs a fallback notice and launches Lemonade's bundled image
+until the model reloads. The model catalog lists approximately 119 GB of
 checkpoint files.
 
 The model IDs are:
@@ -299,23 +310,20 @@ Ollama's `think` parameter.
 
 ### Cap Halogen thinking
 
-The saved WebUI model `Qwen3.8-Flash-Next-Halogen` sets the custom parameter
-`max_thinking_tokens` to `4096`. The value is stored in the WebUI database, not
-in this repository. To view or change it, open **Workspace → Models → Edit
-Model → Advanced Parameters → Custom Parameters**.
+Vermilion sets `HALOGEN_MAX_THINKING_TOKENS=4096` on the Halogen container so
+the thinking cap applies consistently to `Qwen3.8-Flash-Next-Halogen`, the
+`Qwen3.8-Flash-Next-Strata` compatibility alias, and direct Lemonade requests on
+port 13305.
 
 Without a thinking budget, Halogen closes the think block only when 15% of
 `max_tokens` remains. Albedo's compaction merges request 16,000 output tokens,
 so they reasoned for about 13,600 tokens, hit the limit before finishing the
-summary, and were discarded. Set the cap in WebUI because Lemonade starts the
-Halogen container with a fixed set of `HALOGEN_*` variables, so host
-configuration cannot set `HALOGEN_MAX_THINKING_TOKENS`.
-
-The cap applies to every WebUI request that omits a thinking budget, including
-chats. A request's own `max_thinking_tokens`, or one of its
-[aliases](https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/FLAGS.md),
-takes precedence. Requests sent directly to Lemonade on port 13305 are not
-capped.
+summary, and were discarded. A request's own `max_thinking_tokens`, or one of
+its [aliases](https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/FLAGS.md),
+still takes precedence over the server default. If an older WebUI model record
+still carries `max_thinking_tokens` under **Workspace → Models → Edit Model →
+Advanced Parameters → Custom Parameters**, remove it so it does not shadow
+future host-level changes.
 
 When the cap ends a reply's reasoning, the response reports
 `"reasoning_closed_by": "max_thinking_tokens"` in
