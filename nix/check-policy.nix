@@ -29,6 +29,7 @@
       root = ../.;
       fileset = lib.fileset.unions [
         ../scripts
+        ./hosts/nixos/vermilion/_gufo-lemond-shim.py
         ./modules/comfyui/_fetch-models.py
         ./modules/halogen/_halogen.py
       ];
@@ -80,6 +81,7 @@
         src = pythonSource;
         paths = [
           "scripts"
+          "nix/hosts/nixos/vermilion/_gufo-lemond-shim.py"
           "nix/modules/comfyui/_fetch-models.py"
           "nix/modules/halogen/_halogen.py"
         ];
