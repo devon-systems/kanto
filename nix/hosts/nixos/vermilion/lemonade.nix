@@ -139,5 +139,44 @@ _: {
     systemd.tmpfiles.rules = [
       "d ${gufoCacheDir} 0750 ${config.hardware.amd-npu.lemonade.user} ${config.hardware.amd-npu.lemonade.user} -"
     ];
+
+    systemd.services.model-gc = let
+      modelGcConfig = pkgs.writeText "vermilion-model-gc.json" (builtins.toJSON {
+        hub_dir = modelCache;
+        undeclared_max_age_days = 14;
+        allowed_repos = {
+          "models--unsloth--NemoChonk-Nano-95B-A7B-Preview-GGUF" = {
+            pinned_revisions = [mistralRevision];
+            allowed_subdirs = ["UD-Q4_K_XL"];
+          };
+          "models--peonist-ai--halogen-qwen3.8-flash-next" = {};
+          "models--unsloth--Qwen3.8-27B-GGUF" = {};
+          "models--ggml-org--Qwen3.8-27B-GGUF" = {};
+          "models--unsloth--Qwen3.6-35B-A3B-MTP-GGUF" = {};
+          "models--unsloth--Muse-Glimmer-30B-GGUF" = {};
+        };
+        ollama_port = config.services.ollama.port;
+        ollama_allowed_models = config.services.ollama.loadModels;
+      });
+    in {
+      description = "Prune superseded Hugging Face snapshots and stale undeclared models";
+      serviceConfig = {
+        Type = "oneshot";
+        User = config.hardware.amd-npu.lemonade.user;
+        Nice = 10;
+        IOSchedulingClass = "idle";
+        ExecStart = "${pkgs.python3}/bin/python3 ${./_model-gc.py} --config ${modelGcConfig}";
+      };
+    };
+
+    systemd.timers.model-gc = {
+      description = "Weekly inference model cache garbage collection";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnCalendar = "weekly";
+        Persistent = true;
+        RandomizedDelaySec = "2h";
+      };
+    };
   };
 }
