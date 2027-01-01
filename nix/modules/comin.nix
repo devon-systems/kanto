@@ -1,8 +1,13 @@
 {inputs, ...}: {
-  flake.nixosModules.comin = {lib, ...}: {
+  flake.nixosModules.comin = {
+    lib,
+    pkgs,
+    ...
+  }: {
     imports = [inputs.comin.nixosModules.comin];
     services.comin = {
       enable = true;
+      package = pkgs.comin or inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin;
       exporter = {
         listen_address = "127.0.0.1";
         port = 4243;
